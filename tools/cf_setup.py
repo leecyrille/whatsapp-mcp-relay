@@ -4,6 +4,7 @@ Order matters: login and policy first, public route last, so the hostname is nev
 without Access in front of it.
 
     cf_setup.py whatsapp
+    cf_setup.py dashboards
 """
 import base64
 import json
@@ -21,7 +22,7 @@ CALLBACKS = ["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/
 EXTRA_ROUTES = {HOSTS["app"]: 8704}  # WhatsApp app relay; it verifies the Access JWT itself.
 CONNECTORS = {
     key: {"host": HOSTS[key], "port": port, "name": HOSTS[key]}
-    for key, port in (("whatsapp", 8701), ("pc", 8702), ("claude", 8703))
+    for key, port in (("whatsapp", 8701), ("pc", 8702), ("claude", 8703), ("dashboards", 8706))
     if key in HOSTS
 }
 

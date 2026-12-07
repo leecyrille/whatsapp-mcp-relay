@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"wa-relay/internal/access"
+	"wa-relay/internal/dash"
 )
 
 const (
@@ -54,6 +55,8 @@ type Config struct {
 	CallsLog      string   `json:"calls_log"`
 	// NameRule, if set, puts group chats whose name matches into one custom group (rule.go). Off when absent.
 	NameRule *NameRuleConfig `json:"name_rule,omitempty"`
+	// Dash turns on the agent side of the AI dashboards (dashboards.go). The app's side is always on.
+	Dash *DashConfig `json:"dashboards,omitempty"`
 }
 
 // Validate refuses config that could leave anything unprotected.
@@ -74,7 +77,7 @@ func (c *Config) Validate() error {
 			return err
 		}
 	}
-	return nil
+	return c.Dash.validate()
 }
 
 // Server is the relay.
@@ -83,6 +86,7 @@ type Server struct {
 	verify  *access.Verifier
 	hub     *Hub
 	groups  *Groups
+	dash    *dash.Store
 	bridge  *httputil.ReverseProxy
 	runner  *httputil.ReverseProxy
 	token   string
@@ -123,6 +127,15 @@ func New(cfg Config, keys access.KeyFunc) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{cfg: cfg, verify: verify, hub: hub, groups: groups, token: token, client: &http.Client{}}
+	s.dash, err = dash.Open(filepath.Join(cfg.DataDir, "dash"), hub.Publish, dash.Hooks{})
+	if err != nil {
+		return nil, fmt.Errorf("dashboards: %w", err)
+	}
+	if cfg.Dash != nil {
+		if err := s.dash.SeedAdmins(cfg.Dash.Admins); err != nil {
+			return nil, fmt.Errorf("dashboards: %w", err)
+		}
+	}
 	s.bridge, err = s.proxy(cfg.BridgeURL, "")
 	if err != nil {
 		return nil, err
@@ -259,6 +272,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("PATCH /api/groups/{id}", s.handleGroupUpdate)
 	api.HandleFunc("DELETE /api/groups/{id}", s.handleGroupDelete)
 	api.HandleFunc("POST /api/assign", s.handleAssign)
+	dash.Mount(api, "/api/dash", s.dash, userCaller, false)
 	api.HandleFunc("GET /api/update/latest", s.handleUpdateLatest)
 	api.HandleFunc("GET /api/update/installer/{name}", s.handleUpdateInstaller)
 	for route, to := range bridgeRoutes {
@@ -593,6 +607,11 @@ func (s *Server) Run(ctx context.Context) error {
 	if rule, _ := s.cfg.NameRule.compile(); rule != nil {
 		go s.ruleLoop(ctx, rule)
 	}
+	go func() {
+		if err := s.runAgentAPI(ctx); err != nil && ctx.Err() == nil {
+			log.Printf("dashboards agent API stopped: %v", err)
+		}
+	}()
 	srv := &http.Server{
 		Addr:              net.JoinHostPort("127.0.0.1", strconv.Itoa(s.cfg.ListenPort)),
 		Handler:           s.Handler(),

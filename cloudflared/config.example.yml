@@ -7,4 +7,6 @@ ingress:
     service: http://127.0.0.1:8701
   - hostname: d.example.com
     service: http://127.0.0.1:8704
+  - hostname: n.example.com
+    service: http://127.0.0.1:8706
   - service: http_status:404

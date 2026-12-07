@@ -38,8 +38,11 @@ STRIP_REQUEST_HEADERS = {
     "cf-access-client-id", "cf-access-client-secret", "cf-authorization",
     "origin", "host", "content-length", "connection", "keep-alive",
     "proxy-authenticate", "proxy-authorization", "proxy-connection", "te",
-    "trailer", "transfer-encoding", "upgrade",
+    "trailer", "transfer-encoding", "upgrade", "x-verified-email",
 }
+# The server behind learns who is calling from this header, set only from the verified token. Anything a
+# client sent under this name was stripped above.
+EMAIL_HEADER = "x-verified-email"
 STRIP_RESPONSE_HEADERS = {
     "content-length", "connection", "keep-alive", "proxy-authenticate",
     "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade",
@@ -229,6 +232,7 @@ def make_app(cfg: dict, key_resolver=None, transport: httpx.AsyncBaseTransport |
         headers = [
             (k, v) for k, v in request.headers.items() if k.lower() not in STRIP_REQUEST_HEADERS
         ]
+        headers.append((EMAIL_HEADER, email))
         url = cfg["upstream"] + path
         if request.url.query:
             url += "?" + request.url.query

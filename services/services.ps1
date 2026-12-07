@@ -15,6 +15,9 @@ $script:Services = @{
         @{ Id = 'server'; Exe = $Py; Args = @('C:\mcp\whatsapp\server\server.py'); Dir = 'C:\mcp\whatsapp\server' }
         @{ Id = 'gateway'; Exe = $Py; Args = @($Gw, '--server', 'whatsapp'); Dir = 'C:\mcp\gateway' }
         @{ Id = 'relay'; Exe = 'C:\mcp\whatsapp-app\relay\bin\wa-relay.exe'; Args = @(); Dir = 'C:\mcp\whatsapp-app\relay\bin' }
+        # The AI dashboards connector. The relay above stores the dashboards; these let agents reach them.
+        @{ Id = 'dash-server'; Exe = $Py; Args = @('C:\mcp\dashboards\server.py'); Dir = 'C:\mcp\dashboards' }
+        @{ Id = 'dash-gateway'; Exe = $Py; Args = @($Gw, '--server', 'dashboards'); Dir = 'C:\mcp\gateway' }
     )
     pc = @(
         @{ Id = 'aggregator'; Exe = $Py; Args = @('aggregator.py'); Dir = 'C:\mcp\pc' }

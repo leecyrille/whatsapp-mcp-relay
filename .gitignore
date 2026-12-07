@@ -38,3 +38,6 @@ target/
 dist/
 __pycache__/
 .pytest_cache/
+
+# Dashboards connector config
+dashboards/dashboards.json
