@@ -38,10 +38,13 @@ type Field struct {
 
 // Button is a reply the agent offers. Pressing it records the reply on the notification for the agent.
 type Button struct {
-	ID      string `json:"id"`
-	Label   string `json:"label"`
-	Style   string `json:"style,omitempty"` // primary, success, danger or neutral
-	Reply   string `json:"reply,omitempty"` // Text sent back to the agent, if not the label.
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Style string `json:"style,omitempty"` // primary, success, danger or neutral
+	Reply string `json:"reply,omitempty"` // Text sent back to the agent, if not the label.
+	// Detail turns the button into an action option: a full-width row with the label in bold and this
+	// below it, such as what the agent will do or the draft it will send. Long text folds to a few lines.
+	Detail  string `json:"detail,omitempty"`
 	Confirm bool   `json:"confirm,omitempty"`
 	// Resolve marks the notification done when pressed.
 	Resolve bool `json:"resolve,omitempty"`
@@ -182,7 +185,8 @@ const (
 	maxEmailHTML     = 1500000
 	maxImages        = 12
 	maxButtons       = 8
-	maxButtonLabel   = 40
+	maxButtonLabel   = 80
+	maxButtonDetail  = 2000
 	maxReply         = 4000
 	maxThread        = 200
 	maxSounds        = 60
@@ -307,7 +311,7 @@ func (n *Notification) clean() error {
 		return errors.New("handoff data is too large (at most 200 KB)")
 	}
 	n.Data = strings.ToValidUTF8(n.Data, "")
-	n.Icon = oneLine(n.Icon)
+	n.Icon = iconFor(oneLine(n.Icon))
 	n.LinkLabel = oneLine(n.LinkLabel)
 	for _, c := range []struct {
 		what string
@@ -419,6 +423,10 @@ func cleanButtons(n *Notification) error {
 		b := &n.Buttons[i]
 		b.Label = oneLine(b.Label)
 		b.Reply = tidy(b.Reply)
+		b.Detail = tidy(b.Detail)
+		if err := checkLen("button detail", b.Detail, maxButtonDetail); err != nil {
+			return err
+		}
 		if b.Label == "" {
 			return errors.New("every button needs a label")
 		}
@@ -470,4 +478,30 @@ func (n *Notification) IsOpen(now time.Time) bool {
 		return n.SnoozeUntil != nil && !now.Before(*n.SnoozeUntil)
 	}
 	return false
+}
+
+// iconNames turns the icon words agents often send ("package", "briefcase")
+// into emoji, so every app shows a picture rather than the word.
+var iconNames = map[string]string{
+	"package": "📦", "box": "📦", "parcel": "📦", "shipping": "🚚", "truck": "🚚", "ship": "🚚",
+	"briefcase": "💼", "work": "💼", "office": "🏢", "building": "🏢", "factory": "🏭",
+	"mountain": "⛰️", "ski": "⛷️", "skier": "⛷️", "snow": "❄️", "snowflake": "❄️",
+	"star": "⭐", "bingo": "🎱", "ball": "🎱", "game": "🎮", "gamepad": "🎮", "joystick": "🕹️", "arcade": "🕹️",
+	"bell": "🔔", "alert": "🚨", "warning": "⚠️", "error": "❌", "check": "✅", "done": "✅", "success": "✅",
+	"mail": "📧", "email": "📧", "inbox": "📥", "message": "💬", "chat": "💬", "customer": "💬", "user": "👤", "person": "👤", "people": "👥", "team": "👥",
+	"money": "💰", "dollar": "💵", "cash": "💵", "cart": "🛒", "shop": "🛍️", "store": "🏪", "order": "🧾", "receipt": "🧾", "invoice": "🧾",
+	"calendar": "📅", "clock": "⏰", "time": "⏰", "bolt": "⚡", "power": "⚡", "zap": "⚡", "lightning": "⚡", "plug": "🔌",
+	"tool": "🔧", "tools": "🛠️", "wrench": "🔧", "gear": "⚙️", "settings": "⚙️", "code": "💻", "computer": "💻", "laptop": "💻", "bug": "🐞",
+	"doc": "📄", "document": "📄", "file": "📄", "folder": "📁", "chart": "📊", "report": "📊", "book": "📘", "note": "📝",
+	"handshake": "🤝", "handoff": "🤝", "robot": "🤖", "ai": "🤖", "agent": "🤖", "home": "🏠", "house": "🏠", "car": "🚗",
+	"heart": "❤️", "fire": "🔥", "flag": "🚩", "pin": "📌", "trophy": "🏆", "medal": "🏅", "party": "🎉", "celebrate": "🎉", "gift": "🎁",
+	"phone": "📱", "camera": "📷", "photo": "📷", "lock": "🔒", "key": "🔑", "search": "🔍", "light": "💡", "idea": "💡",
+}
+
+// iconFor maps a known icon word to its emoji and leaves anything else as given.
+func iconFor(s string) string {
+	if e, ok := iconNames[strings.ToLower(strings.TrimSpace(s))]; ok {
+		return e
+	}
+	return s
 }

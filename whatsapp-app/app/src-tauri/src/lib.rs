@@ -306,7 +306,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let start_hidden = update::take_restart_marker(&data_root)
         .unwrap_or_else(|| std::env::args().any(|a| a == "--minimized") || test_override("WA_START_HIDDEN").is_some())
         || matches!(opened_with, Some(toast::Target::Silence { .. }));
-    let start_hidden = start_hidden && !matches!(opened_with, Some(toast::Target::App | toast::Target::Chat { .. } | toast::Target::Claude));
+    let start_hidden = start_hidden && !matches!(opened_with, Some(toast::Target::App | toast::Target::Chat { .. } | toast::Target::Claude | toast::Target::Dashboards));
     let version = app.package_info().version.to_string();
     let updates = Arc::new(update::Updates::new(data_root.clone()));
     updates.log(&format!("started {version}, hidden={start_hidden}"));

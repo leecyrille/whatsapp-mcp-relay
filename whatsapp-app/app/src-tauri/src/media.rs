@@ -541,6 +541,7 @@ pub async fn handle(app: AppHandle, request: Request<Vec<u8>>) -> Response<Vec<u
                 Err(e) => respond(StatusCode::BAD_GATEWAY, e.into_bytes(), "text/plain"),
             }
         }
+        "dash" => dash_media(&st, arg).await,
         "avatar" | "avatar-full" => {
             let version = request
                 .uri()
@@ -911,4 +912,42 @@ mod tests {
         assert!(new.exists());
         assert_eq!(cache_bytes(dir.path()), 100);
     }
+}
+
+/// A picture or sound on a dashboard card, by its content hash. Kept locally once fetched: the name is the
+/// hash, so a stored copy never goes stale.
+async fn dash_media(st: &Arc<AppState>, id: &str) -> Response<Vec<u8>> {
+    let valid = id.len() == 26 && id.starts_with("m_") && id[2..].bytes().all(|b| b.is_ascii_hexdigit());
+    if !valid {
+        return respond(StatusCode::BAD_REQUEST, vec![], "text/plain");
+    }
+    let dir = st.media_dir.join("dash");
+    let (file, kind) = (dir.join(format!("{id}.bin")), dir.join(format!("{id}.type")));
+    if let (Ok(bytes), Ok(mime)) = (std::fs::read(&file), std::fs::read_to_string(&kind)) {
+        return dash_respond(bytes, &mime);
+    }
+    let resp = match st.relay.request(reqwest::Method::GET, &format!("/api/dash/media/{id}")) {
+        Ok(req) => st.relay.send(req).await.ok(),
+        Err(_) => None,
+    };
+    let Some(resp) = resp.filter(|r| r.status().as_u16() == 200) else {
+        return respond(StatusCode::NOT_FOUND, vec![], "text/plain");
+    };
+    let mime = resp.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let Ok(bytes) = resp.bytes().await else {
+        return respond(StatusCode::BAD_GATEWAY, vec![], "text/plain");
+    };
+    if std::fs::create_dir_all(&dir).is_ok() && std::fs::write(&file, &bytes).is_ok() {
+        let _ = std::fs::write(&kind, &mime);
+    }
+    dash_respond(bytes.to_vec(), &mime)
+}
+
+/// Only pictures and sounds are served, whatever the relay said, so nothing stored can run as a page.
+fn dash_respond(bytes: Vec<u8>, mime: &str) -> Response<Vec<u8>> {
+    let allowed = ["image/png", "image/jpeg", "image/gif", "image/webp", "audio/mpeg", "audio/ogg", "audio/wav", "audio/webm", "audio/mp4"];
+    if !allowed.contains(&mime) {
+        return respond(StatusCode::UNSUPPORTED_MEDIA_TYPE, vec![], "text/plain");
+    }
+    respond(StatusCode::OK, bytes, mime)
 }

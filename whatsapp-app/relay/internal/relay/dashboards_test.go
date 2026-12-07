@@ -18,6 +18,12 @@ func TestTheAgentPortNeedsTheTokenAndAVerifiedEmail(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := &Server{cfg: Config{CallsLog: filepath.Join(dir, "calls.jsonl")}, dash: store}
+	// Windows can't remove the temp folder while the log is open.
+	t.Cleanup(func() {
+		if s.logFile != nil {
+			s.logFile.Close()
+		}
+	})
 	h := s.agentHandler("secret-token-0123456789abcdef0123")
 	do := func(token, email, origin string) int {
 		req := httptest.NewRequest("POST", "/agent/notify", strings.NewReader(`{"dashboard":"general","title":"Hi"}`))

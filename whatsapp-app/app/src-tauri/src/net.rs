@@ -383,6 +383,35 @@ async fn handle_event(app: &AppHandle, st: &Arc<AppState>, value: Value) {
             }
             let _ = app.emit("claude-event", value);
         }
+        "dash" => {
+            // A new card that should alert: a Windows notification here; the window plays its sound.
+            if value.get("op").and_then(Value::as_str) == Some("alert") {
+                let board = value.pointer("/board/name").and_then(Value::as_str).unwrap_or("Dashboards");
+                let title = value.pointer("/card/title").and_then(Value::as_str).unwrap_or("");
+                let body = value
+                    .pointer("/card/fields")
+                    .and_then(Value::as_array)
+                    .map(|fields| {
+                        fields
+                            .iter()
+                            .take(3)
+                            .filter_map(|f| {
+                                let label = f.get("label").and_then(Value::as_str).unwrap_or("");
+                                let val = f.get("value").and_then(Value::as_str).unwrap_or("");
+                                (!val.is_empty()).then(|| if label.is_empty() { val.to_string() } else { format!("{label}: {val}") })
+                            })
+                            .collect::<Vec<_>>()
+                            .join(" · ")
+                    })
+                    .filter(|s| !s.is_empty())
+                    .or_else(|| value.pointer("/card/subtitle").and_then(Value::as_str).map(str::to_string))
+                    .unwrap_or_default();
+                let heading: String = format!("{board}: {title}").chars().take(120).collect();
+                let body: String = body.chars().take(240).collect();
+                crate::toast::show(app, st, &heading, &body, &Target::Dashboards);
+            }
+            let _ = app.emit("dash-event", value);
+        }
         "claude_status" => {
             let up = value.get("up").and_then(Value::as_bool).unwrap_or(false);
             st.claude_up.store(up, Ordering::SeqCst);

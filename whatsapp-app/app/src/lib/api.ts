@@ -332,7 +332,7 @@ export const api = {
   contactNameRemove: (jid: string) => invoke<{ changed: boolean }>("contact_name_remove", { jid }),
   whatsappGroupRename: (jid: string, name: string) => invoke<{ name: string; changed: boolean }>("whatsapp_group_rename", { jid, name }),
   whatsappGroupLeave: (jid: string) => invoke<unknown>("whatsapp_group_leave", { jid }),
-  takeOpenTarget: () => invoke<{ kind: "app" | "claude" } | { kind: "chat"; jid: string } | null>("take_open_target"),
+  takeOpenTarget: () => invoke<{ kind: "app" | "claude" | "dashboards" } | { kind: "chat"; jid: string } | null>("take_open_target"),
 };
 
 export const avatarUrl = (jid: string, version: number) => `http://wamedia.localhost/avatar/${jid}?v=${version}`;

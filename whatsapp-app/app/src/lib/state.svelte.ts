@@ -21,7 +21,7 @@ export const ui = $state({
   conn: { need_login: false, online: false, wa_connected: false, wa_linked: false, claude_up: false, link: "connecting", last_updated_ms: 0 } as Conn,
   chats: [] as Chat[],
   groups: { groups: [], assign: {} } as GroupDoc,
-  view: "chats" as "chats" | "contacts" | "claude" | "settings",
+  view: "chats" as "chats" | "dashboards" | "contacts" | "claude" | "settings",
   active: null as string | null,
   jumpTo: null as number | null,
   filter: "all" as string,
@@ -148,6 +148,7 @@ async function openFromNotification() {
     ui.reveal++;
   }
   else if (target?.kind === "claude") ui.view = "claude";
+  else if (target?.kind === "dashboards") ui.view = "dashboards";
 }
 
 function setPictures(doc: PictureDoc) {
@@ -188,6 +189,7 @@ export async function init() {
     listen<any>("forward-result", (e) => toast(forwardSummary(e.payload))),
     listen("cards-changed", () => fire("cards-changed", null)),
     listen<any>("claude-event", (e) => fire("claude-event", e.payload)),
+    listen<any>("dash-event", (e) => fire("dash-event", e.payload)),
     listen<any[]>("files-dropped", (e) => fire("files-dropped", e.payload)),
     listen("contacts-changed", () => fire("contacts-changed", null)),
     listen<UpdateState>("update-state", (e) => (ui.update = e.payload)),

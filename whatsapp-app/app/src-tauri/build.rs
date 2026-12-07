@@ -45,6 +45,7 @@ const COMMANDS: &[&str] = &[
     "group_delete",
     "assign",
     "claude_api",
+    "dash_api",
     "sort_start",
     "settings_get",
     "settings_set",

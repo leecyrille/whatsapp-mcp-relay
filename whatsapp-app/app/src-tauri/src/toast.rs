@@ -25,6 +25,7 @@ pub enum Target {
     App,
     Chat { jid: String },
     Claude,
+    Dashboards,
     Silence { key: String },
 }
 
@@ -33,6 +34,7 @@ pub fn link(target: &Target) -> String {
         Target::App => format!("{SCHEME}://open"),
         Target::Chat { jid } => format!("{SCHEME}://open?chat={}", jid.replace('@', "%40")),
         Target::Claude => format!("{SCHEME}://claude"),
+        Target::Dashboards => format!("{SCHEME}://dashboards"),
         Target::Silence { key } => format!("{SCHEME}://silence?key={key}"),
     }
 }
@@ -45,6 +47,7 @@ pub fn parse(arg: &str) -> Option<Target> {
     }
     match url.host_str()? {
         "claude" => Some(Target::Claude),
+        "dashboards" => Some(Target::Dashboards),
         "silence" => Some(Target::Silence {
             key: url.query_pairs().find(|(key, _)| key == "key").map(|(_, value)| value.into_owned()).unwrap_or_default(),
         }),
@@ -344,6 +347,7 @@ mod tests {
         for target in [
             Target::App,
             Target::Claude,
+            Target::Dashboards,
             Target::Chat { jid: "15550000001@s.whatsapp.net".into() },
             Target::Chat { jid: "120363000000000001@g.us".into() },
             Target::Chat { jid: "15550000001-1624124972@g.us".into() },
