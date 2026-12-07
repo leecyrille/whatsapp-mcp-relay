@@ -4,7 +4,7 @@
   import DashCard from "./DashCard.svelte";
   import DashSettings from "./DashSettings.svelte";
 
-  let settings = $state<null | { tab: "boards" | "access" | "sounds" | "inboxes"; board?: string }>(null);
+  let settings = $state<null | { tab: "boards" | "access" | "sounds" | "inboxes" | "connect"; board?: string }>(null);
   let lightbox = $state<{ src: string; caption: string } | null>(null);
 
   const boards = $derived(dash.boards.filter((b) => !dash.hidden.includes(b.id)));
@@ -60,6 +60,7 @@
       <button class:on={dash.layout === "columns"} onclick={() => setLayout("columns")} title="A column per dashboard">Columns</button>
       <button class:on={dash.layout === "feed"} onclick={() => setLayout("feed")} title="Everything in one list, colour-coded">One list</button>
     </div>
+    <button class="btn small" title="A prompt that connects another Claude or ChatGPT account" onclick={() => (settings = { tab: "connect" })}>Connect an agent</button>
     <button class="icon-btn" title="Dashboards, sounds and who can see what" onclick={() => (settings = { tab: "boards" })}>
       <Icon name="settings" size={19} />
     </button>

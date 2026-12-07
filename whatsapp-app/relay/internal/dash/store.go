@@ -44,6 +44,15 @@ type Store struct {
 	meta    meta
 	cards   map[string]*Notification
 	waiters map[string][]chan struct{}
+
+	connectorURL string
+}
+
+// SetConnectorURL records the MCP connector's public address, for the app's connect-an-agent prompt.
+func (s *Store) SetConnectorURL(u string) {
+	s.mu.Lock()
+	s.connectorURL = u
+	s.mu.Unlock()
 }
 
 type meta struct {
@@ -64,6 +73,8 @@ type Boards struct {
 	Inboxes    []Inbox     `json:"inboxes"`
 	// Accounts is sent only to the app; agents never see other logins' rights.
 	Accounts []Account `json:"accounts,omitempty"`
+	// ConnectorURL is where agents add the dashboards connector, if the relay was told.
+	ConnectorURL string `json:"connector_url,omitempty"`
 }
 
 // Open loads the store from dir, creating it if needed. publish sends events to every open app.
@@ -151,6 +162,7 @@ func (s *Store) boardsLocked() Boards {
 	b.Styles = append(append([]Style{}, BuiltInStyles...), s.meta.Styles...)
 	b.Inboxes = append([]Inbox{}, s.meta.Inboxes...)
 	b.Accounts = append([]Account{}, s.meta.Accounts...)
+	b.ConnectorURL = s.connectorURL
 	return b
 }
 

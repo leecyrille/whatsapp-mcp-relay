@@ -148,6 +148,8 @@ export const dash = $state({
   styles: [] as Style[],
   inboxes: [] as Inbox[],
   accounts: [] as Account[],
+  /** The MCP connector's address, from the relay, for the connect-an-agent prompt. */
+  connectorUrl: "",
   cards: {} as Record<string, DashCard>,
   filter: "open" as Filter,
   query: "",
@@ -190,6 +192,7 @@ function setBoards(b: any) {
   dash.styles = b.styles ?? [];
   dash.inboxes = b.inboxes ?? [];
   if (b.accounts) dash.accounts = b.accounts;
+  if (b.connector_url) dash.connectorUrl = b.connector_url;
 }
 
 export async function loadDash() {

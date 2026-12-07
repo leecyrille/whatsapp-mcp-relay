@@ -23,6 +23,9 @@ type DashConfig struct {
 	// Admins are agent logins that see and manage everything, set on first start. After that the app's
 	// settings decide; this never demotes anyone.
 	Admins []string `json:"admins,omitempty"`
+	// ConnectorURL is the MCP connector's public address, such as https://n.example.com/mcp. The app puts it
+	// in the prompt that connects a new agent.
+	ConnectorURL string `json:"connector_url,omitempty"`
 }
 
 const (
@@ -41,6 +44,9 @@ func (c *DashConfig) validate() error {
 	}
 	if c.AgentTokenFile == "" {
 		return errors.New("dashboards.agent_token_file is required")
+	}
+	if c.ConnectorURL != "" && !strings.HasPrefix(c.ConnectorURL, "https://") {
+		return errors.New("dashboards.connector_url must start with https://")
 	}
 	return nil
 }

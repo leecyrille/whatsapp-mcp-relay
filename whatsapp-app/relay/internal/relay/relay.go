@@ -135,6 +135,7 @@ func New(cfg Config, keys access.KeyFunc) (*Server, error) {
 		if err := s.dash.SeedAdmins(cfg.Dash.Admins); err != nil {
 			return nil, fmt.Errorf("dashboards: %w", err)
 		}
+		s.dash.SetConnectorURL(cfg.Dash.ConnectorURL)
 	}
 	s.bridge, err = s.proxy(cfg.BridgeURL, "")
 	if err != nil {

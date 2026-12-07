@@ -54,6 +54,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	store.SetConnectorURL("https://n.example.com/mcp")
 	token := "dev-token-0123456789abcdef0123456789"
 	if *tokenFile != "" {
 		if raw, err := os.ReadFile(*tokenFile); err == nil {

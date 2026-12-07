@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { bootstrapPrompt } from "../../lib/dash-bootstrap";
   import { untrack } from "svelte";
   import Icon from "../../lib/Icon.svelte";
   import { playSound } from "../../lib/sounds";
@@ -21,9 +22,26 @@
     type Board,
   } from "../../lib/dash.svelte";
 
-  let { tab = "boards", board, onclose }: { tab?: "boards" | "access" | "sounds" | "inboxes"; board?: string; onclose: () => void } = $props();
+  let { tab = "boards", board, onclose }: { tab?: "boards" | "access" | "sounds" | "inboxes" | "connect"; board?: string; onclose: () => void } = $props();
 
   let current = $state(untrack(() => tab));
+  let agentName = $state("");
+  let homeBoard = $state("");
+  let copied = $state(false);
+  const prompt = $derived(
+    bootstrapPrompt({ connectorUrl: dash.connectorUrl, boards: dash.boards, inboxes: dash.inboxes, agentName: agentName.trim(), homeBoard }),
+  );
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(prompt);
+    } catch {
+      const t = document.querySelector<HTMLTextAreaElement>("textarea.prompt");
+      t?.select();
+      document.execCommand("copy");
+    }
+    copied = true;
+    setTimeout(() => (copied = false), 2000);
+  }
   let problem = $state("");
   let editing = $state<string | null>(untrack(() => board ?? null));
   let draft = $state<Partial<Board>>({});
@@ -116,6 +134,7 @@
     <button role="tab" class:on={current === "access"} onclick={() => (current = "access")}>Who sees what</button>
     <button role="tab" class:on={current === "sounds"} onclick={() => (current = "sounds")}>Sounds & styles</button>
     <button role="tab" class:on={current === "inboxes"} onclick={() => (current = "inboxes")}>Handoff inboxes</button>
+    <button role="tab" class:on={current === "connect"} onclick={() => (current = "connect")}>Connect an agent</button>
   </div>
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
@@ -306,7 +325,7 @@
           </div>
         {/each}
       </div>
-    {:else}
+    {:else if current === "inboxes"}
       <p class="muted intro">
         Agents hand work to each other through inboxes, one per project, agent or Claude account. Handoffs show on the Agent handoffs dashboard.
       </p>
@@ -327,11 +346,72 @@
           <li class="faint pad">No inboxes yet. Agents make them with save_inbox.</li>
         {/each}
       </ul>
+    {:else if current === "connect"}
+      <p class="lead">
+        Paste this into a new chat or project in any Claude or ChatGPT account. It tells the agent how to add the
+        connector, which dashboards and inboxes exist, how to write cards with real action options, how handoffs
+        work, and what it may see.
+      </p>
+      <div class="connect-fields">
+        <label>
+          <span>Who is this agent? <i class="faint">optional</i></span>
+          <input class="input" bind:value={agentName} placeholder="Work account B, Shop project…" />
+        </label>
+        <label>
+          <span>Its usual dashboard <i class="faint">optional</i></span>
+          <select class="input" bind:value={homeBoard}>
+            <option value="">Let it choose</option>
+            {#each dash.boards as b (b.id)}<option value={b.name}>{b.icon ?? ""} {b.name}</option>{/each}
+          </select>
+        </label>
+      </div>
+      {#if dash.connectorUrl}
+        <p class="faint url">Connector: <code>{dash.connectorUrl}</code></p>
+      {:else}
+        <p class="problem">The relay doesn't know the connector's address yet (dashboards.connector_url in relay.json), so the prompt has a placeholder.</p>
+      {/if}
+      <textarea class="input prompt" readonly rows="14" value={prompt}></textarea>
+      <div class="row-end">
+        <button class="btn primary" onclick={copyPrompt}>{copied ? "Copied" : "Copy prompt"}</button>
+      </div>
+      <p class="faint">
+        After it connects, its login shows under Who sees what. New logins see only their own cards until you allow more.
+      </p>
     {/if}
   </div>
 </div>
 
 <style>
+  .lead {
+    margin: 4px 0 12px;
+    line-height: 1.45;
+  }
+  .connect-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .connect-fields label {
+    display: grid;
+    gap: 4px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .url code {
+    font-size: 12px;
+  }
+  .prompt {
+    width: 100%;
+    box-sizing: border-box;
+    font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    resize: vertical;
+  }
+  .row-end {
+    display: flex;
+    justify-content: flex-end;
+    margin: 8px 0;
+  }
   .scrim {
     position: fixed;
     inset: 0;
