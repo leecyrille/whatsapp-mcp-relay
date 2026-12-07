@@ -13,7 +13,7 @@ export interface BootstrapInput {
 }
 
 export function bootstrapPrompt(i: BootstrapInput): string {
-  const url = i.connectorUrl || "https://<your dashboards host>/mcp";
+  const url = i.connectorUrl || "https://<your WhatsApp connector host>/mcp";
   const boards = i.boards.length
     ? i.boards.map((b) => `- ${b.icon ? b.icon + " " : ""}${b.name} (id: ${b.id})${b.description ? ": " + b.description : ""}`).join("\n")
     : "- (none yet)";
@@ -28,8 +28,8 @@ export function bootstrapPrompt(i: BootstrapInput): string {
 ${who}${home}The dashboards are a tab in my WA Relay app (desktop and phone) where you post cards for anything that needs me: an order to pack, a customer waiting on an answer, a decision, a finished job to check. I answer on the card and my answer comes back to you.
 
 ## 1. Connect (once per account)
-If you don't already have the "dashboards" tools, I need to add the connector:
-- Claude: Settings > Connectors > Add custom connector. Name: Dashboards. URL: ${url}
+The dashboard tools (notify, list_dashboards, read_inbox...) come with my WhatsApp connector. If you already have it, you're connected. If not, I need to add it:
+- Claude: Settings > Connectors > Add custom connector. Name: WhatsApp. URL: ${url}
 - ChatGPT: Settings > Connectors > Advanced > Developer mode, then Create. URL: ${url}, authentication OAuth.
 Then sign in with my email PIN when asked. Tell me if the tools aren't there and stop.
 When they are, call whoami to see which login you are, then list_dashboards.
