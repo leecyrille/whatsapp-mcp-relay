@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Dash" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#F3F5F7</item>
+        <item name="android:navigationBarColor">#F3F5F7</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>

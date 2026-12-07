@@ -3,8 +3,9 @@
   import { startDash } from "../lib/dash.svelte";
   import Dashboards from "../views/dash/Dashboards.svelte";
   import { webTransport } from "./transport";
+  import { androidTransport, isAndroid } from "./android";
 
-  onMount(() => startDash(webTransport()));
+  onMount(() => startDash(isAndroid() ? androidTransport() : webTransport()));
 </script>
 
 <main class="web">
