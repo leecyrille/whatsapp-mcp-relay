@@ -83,6 +83,13 @@
     busy = "";
   }
 
+  const options = $derived((card.buttons ?? []).filter((b) => b.detail));
+  const quick = $derived((card.buttons ?? []).filter((b) => !b.detail));
+  let unfolded = $state<string[]>([]);
+  function unfold(id: string) {
+    unfolded = unfolded.includes(id) ? unfolded.filter((x) => x !== id) : [...unfolded, id];
+  }
+
   function press(b: Button) {
     if (b.confirm && confirmFor?.id !== b.id) {
       confirmFor = b;
@@ -272,9 +279,30 @@
 
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
-    {#if open && (card.buttons?.length || card.allow_custom)}
+    {#if open && options.length}
+      <div class="options" role="group" aria-label="What should happen">
+        {#each options as b, i (b.id)}
+          {@const long = (b.detail ?? "").length > 180 || (b.detail ?? "").split("\n").length > 3}
+          <div class="option opt-{b.style || 'neutral'}" class:confirming={confirmFor?.id === b.id}>
+            <button class="opt-main" disabled={!!busy} onclick={() => press(b)} title={b.reply || b.label}>
+              <span class="opt-num">{busy === b.id ? "…" : i + 1}</span>
+              <span class="opt-text">
+                <span class="opt-label">{confirmFor?.id === b.id ? "Press again to confirm: " : ""}{b.label}</span>
+                <span class="opt-detail" class:folded={long && !unfolded.includes(b.id)}>{b.detail}</span>
+              </span>
+              <span class="opt-go" aria-hidden="true">›</span>
+            </button>
+            {#if long}
+              <button class="opt-more" onclick={() => unfold(b.id)}>{unfolded.includes(b.id) ? "Show less" : "Show all"}</button>
+            {/if}
+          </div>
+        {/each}
+      </div>
+    {/if}
+
+    {#if open && (quick.length || card.allow_custom)}
       <div class="actions">
-        {#each card.buttons ?? [] as b}
+        {#each quick as b}
           <button
             class="act act-{b.style || 'neutral'}"
             class:confirming={confirmFor?.id === b.id}
@@ -567,6 +595,111 @@
   }
   .fact a {
     color: var(--accent-card);
+  }
+  .options {
+    display: grid;
+    gap: 7px;
+    margin-top: 12px;
+  }
+  .option {
+    --o: var(--accent-card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    overflow: hidden;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  .option.opt-primary {
+    --o: #3b7ddd;
+  }
+  .option.opt-success {
+    --o: #2f9e6e;
+  }
+  .option.opt-danger {
+    --o: #e5484d;
+  }
+  .option:hover,
+  .option.confirming {
+    border-color: color-mix(in srgb, var(--o) 55%, var(--line));
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--o) 14%, transparent);
+  }
+  .option.confirming {
+    background: color-mix(in srgb, var(--o) 7%, var(--panel));
+  }
+  .opt-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 12px;
+    text-align: left;
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .opt-main:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+  .opt-num {
+    flex: 0 0 22px;
+    height: 22px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--o);
+    background: color-mix(in srgb, var(--o) 13%, transparent);
+    margin-top: 1px;
+  }
+  .opt-text {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 3px;
+  }
+  .opt-label {
+    font-weight: 650;
+    font-size: 13.5px;
+    line-height: 1.3;
+  }
+  .opt-detail {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--muted, #6b7280);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .opt-detail.folded {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .opt-go {
+    flex: 0 0 auto;
+    font-size: 20px;
+    line-height: 1;
+    color: color-mix(in srgb, var(--o) 70%, var(--line));
+    align-self: center;
+  }
+  .opt-more {
+    display: block;
+    margin: -4px 0 6px 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--o);
+    cursor: pointer;
   }
   .pics {
     display: grid;

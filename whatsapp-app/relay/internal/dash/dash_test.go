@@ -446,3 +446,21 @@ func TestIconWords(t *testing.T) {
 		}
 	}
 }
+
+func TestActionOptionsCarryLongLabelsAndDetail(t *testing.T) {
+	s, _, _ := open(t)
+	label := "Begin to troubleshoot and investigate a firmware solution"
+	n, _, err := s.Notify(agent, "general", Notification{Title: "Encoder drops inputs", Buttons: []Button{
+		{Label: label, Detail: "Read the logs, reproduce on the bench, and propose a fix.", Reply: "Start the firmware investigation."},
+	}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := n.Buttons[0]; b.Label != label || b.Detail == "" || b.ID == "" {
+		t.Fatalf("option not kept: %+v", b)
+	}
+	_, _, err = s.Notify(agent, "general", Notification{Title: "x", Buttons: []Button{{Label: "y", Detail: strings.Repeat("z", maxButtonDetail+1)}}}, false)
+	if err == nil {
+		t.Fatal("an over-long detail was let through")
+	}
+}

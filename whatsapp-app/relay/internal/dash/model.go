@@ -38,10 +38,13 @@ type Field struct {
 
 // Button is a reply the agent offers. Pressing it records the reply on the notification for the agent.
 type Button struct {
-	ID      string `json:"id"`
-	Label   string `json:"label"`
-	Style   string `json:"style,omitempty"` // primary, success, danger or neutral
-	Reply   string `json:"reply,omitempty"` // Text sent back to the agent, if not the label.
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Style string `json:"style,omitempty"` // primary, success, danger or neutral
+	Reply string `json:"reply,omitempty"` // Text sent back to the agent, if not the label.
+	// Detail turns the button into an action option: a full-width row with the label in bold and this
+	// below it, such as what the agent will do or the draft it will send. Long text folds to a few lines.
+	Detail  string `json:"detail,omitempty"`
 	Confirm bool   `json:"confirm,omitempty"`
 	// Resolve marks the notification done when pressed.
 	Resolve bool `json:"resolve,omitempty"`
@@ -182,7 +185,8 @@ const (
 	maxEmailHTML     = 1500000
 	maxImages        = 12
 	maxButtons       = 8
-	maxButtonLabel   = 40
+	maxButtonLabel   = 80
+	maxButtonDetail  = 2000
 	maxReply         = 4000
 	maxThread        = 200
 	maxSounds        = 60
@@ -419,6 +423,10 @@ func cleanButtons(n *Notification) error {
 		b := &n.Buttons[i]
 		b.Label = oneLine(b.Label)
 		b.Reply = tidy(b.Reply)
+		b.Detail = tidy(b.Detail)
+		if err := checkLen("button detail", b.Detail, maxButtonDetail); err != nil {
+			return err
+		}
 		if b.Label == "" {
 			return errors.New("every button needs a label")
 		}

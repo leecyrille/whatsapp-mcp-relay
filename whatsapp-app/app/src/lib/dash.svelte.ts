@@ -23,6 +23,8 @@ export interface Field {
 export interface Button {
   id: string;
   label: string;
+  /** Makes it an action option: shown under the label, such as the draft the agent will send. */
+  detail?: string;
   style?: "" | "primary" | "success" | "danger" | "neutral";
   reply?: string;
   confirm?: boolean;

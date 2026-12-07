@@ -38,8 +38,15 @@ user asks.
 
 A good card: a short title saying what is needed ("Pack order #1042 for Sam"), key_info with the 2 to 6 facts
 that matter, a summary of the situation, and, for anything from an email, the full email copy so the user needn't
-open their mail. Add photos when they help. Offer buttons for the likely answers; a custom reply box is there too
-unless you turn it off. Give each card a key (such as "shopify-order-1042") so posting it again updates the same
+open their mail. Add photos when they help. Offer the user real choices as buttons; a custom reply box is there too
+unless you turn it off.
+
+Make buttons action options, not one-word answers: each one a concrete next step you will take, with a detail line
+saying what exactly happens, and a reply that is the instruction you will act on. For a customer email, offer
+two or three draft replies with different stances (put each draft in its detail), plus "I'll answer myself". For a
+problem report, offer the lines of work, such as "Begin to troubleshoot and investigate a software solution" and
+"Begin to troubleshoot and investigate a firmware solution", each with what you will check first. Keep short
+pill buttons (no detail) for quick answers like "Packed" or "Approve". Give each card a key (such as "shopify-order-1042") so posting it again updates the same
 card instead of making a duplicate.
 
 The user's replies come back to you: call get_replies at the start of each run (scheduled tasks especially), act on
@@ -141,8 +148,13 @@ class KeyInfo(BaseModel):
 
 
 class ButtonIn(BaseModel):
-    label: str = Field(description="What the button says, at most 40 characters, such as 'Print label'.")
-    reply: Optional[str] = Field(default=None, description="Text you get back when pressed, if more than the label.")
+    label: str = Field(description="What the option says, at most 80 characters, such as 'Print label' or "
+                       "'Begin to troubleshoot and investigate a firmware solution'.")
+    detail: Optional[str] = Field(default=None, description="Optional, up to 2000 characters: what exactly will happen, "
+                                  "or the full draft you will send. With a detail the button shows as a full-width "
+                                  "action option with this text below its label.")
+    reply: Optional[str] = Field(default=None, description="The instruction you get back when pressed, if more than the "
+                                 "label, such as 'Send draft B to the customer and mark the order on hold.'")
     style: Optional[Literal["primary", "success", "danger", "neutral"]] = None
     id: Optional[str] = Field(default=None, description="Your own id for the button; made from the label if left out.")
     confirm: bool = Field(default=False, description="Ask the user 'are you sure?' before sending it.")
@@ -212,7 +224,7 @@ def _payload(relay, *, title=None, subtitle=None, key_info=None, summary=None, d
     if images is not None:
         p["images"] = _upload_images(relay, images)
     if buttons is not None:
-        p["buttons"] = [{"label": b.label, "reply": b.reply or "", "style": b.style or "", "id": b.id or "",
+        p["buttons"] = [{"label": b.label, "detail": b.detail or "", "reply": b.reply or "", "style": b.style or "", "id": b.id or "",
                          "confirm": b.confirm, "resolve": b.resolves} for b in buttons]
     if allow_custom_reply is not None:
         p["allow_custom"] = allow_custom_reply
@@ -323,7 +335,7 @@ def notify(
     email: Annotated[Optional[EmailIn], Field(description="Copy of the original email, so the user needn't open it.")] = None,
     details: Annotated[Optional[list[SectionIn]], Field(description="More expandable sections, in Markdown.")] = None,
     images: Annotated[Optional[list[ImageIn]], Field(description="Photos, by public https URL or base64. Up to 12.")] = None,
-    buttons: Annotated[Optional[list[ButtonIn]], Field(description="Up to 8 answers the user can press.")] = None,
+    buttons: Annotated[Optional[list[ButtonIn]], Field(description="Up to 8 action options or quick answers the user can press.")] = None,
     allow_custom_reply: Annotated[bool, Field(description="Also offer a free-text reply box.")] = True,
     priority: Priority = None,
     sound: Annotated[Optional[str], Field(description="Sound id; defaults to the dashboard's.")] = None,
