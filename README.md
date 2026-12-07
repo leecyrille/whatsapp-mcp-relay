@@ -106,6 +106,7 @@ WA Relay app      ->  https://d.<domain>  ->  Cloudflare Access  ->  Tunnel  -> 
 | `whatsapp/server` | The MCP server (Python, FastMCP) and its safety guards |
 | `gateway` | Checks the Cloudflare Access token on every request before anything reaches the server |
 | `whatsapp-app` | The WA Relay desktop app (Tauri) and its relay server (Go) |
+| `dashboards` | The AI dashboards connector: agents post cards to your dashboards and hand work to each other. See its README |
 | `services` | Windows scheduled tasks that keep everything running, and `mcpctl.ps1` to start, stop and check them |
 | `tools` | Cloudflare setup scripts for people who'd rather use an API token than the Cloudflare MCP |
 

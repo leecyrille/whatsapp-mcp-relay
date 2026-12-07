@@ -3,7 +3,7 @@
   "domain": "example.com",
   "access_team": "myteam",
   "tunnel": "home",
-  "hosts": {"whatsapp": "a", "app": "d"},
+  "hosts": {"whatsapp": "a", "app": "d", "dashboards": "n"},
   "app_emails": ["you@example.com"],
   "github_repo": "leecyrille/whatsapp-mcp-relay"
 }

@@ -193,6 +193,12 @@ def test_edge_credentials_are_stripped(harness):
     assert h["host"] == "127.0.0.1:18701"
 
 
+def test_the_server_is_told_the_verified_email_and_never_a_forged_one(harness):
+    client, seen, _ = harness
+    post(client, token(), headers={"X-Verified-Email": "attacker@example.com"})
+    assert seen[0].headers.get_list("x-verified-email") == ["owner@example.com"]
+
+
 def test_tool_calls_are_audited_without_tokens(harness):
     client, _, records = harness
     t = token()

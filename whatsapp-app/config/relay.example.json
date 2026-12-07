@@ -10,6 +10,12 @@
   "runner_token_file": "C:/path/to/whatsapp-app/data/runner.token",
   "downloads_dir": "C:/path/to/whatsapp-app/dist",
   "calls_log": "C:/path/to/whatsapp-app/logs/relay-calls.jsonl",
+  "dashboards": {
+    "_note": "Optional. Turns on the agent side of the AI dashboards, for dashboards/server.py. Delete this block to turn it off; the app's Dashboards tab still works.",
+    "agent_port": 18707,
+    "agent_token_file": "C:/path/to/whatsapp-app/data/dash.token",
+    "admins": ["you@example.com"]
+  },
   "name_rule": {
     "_note": "Optional. Delete this block to turn the rule off. group is a custom group's ID or name; pattern is a Go regular expression, or job-number for names like ABC-2601.",
     "group": "Jobs",

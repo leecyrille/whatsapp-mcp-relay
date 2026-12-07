@@ -1,0 +1,10 @@
+{
+  "_note": "Copy to dashboards.json beside server.py (git-ignored) and fill in.",
+  "listen_port": 18706,
+  "relay_url": "http://127.0.0.1:18707",
+  "agent_token_file": "C:/mcp/whatsapp-app/data/dash.token",
+  "agent_names": {
+    "you@example.com": "personal",
+    "you@work.example.com": "work"
+  }
+}

@@ -18,6 +18,17 @@
         "add_contact_email": ["you@example.com"],
         "remove_contact_email": ["you@example.com"]
       }
+    },
+    "dashboards": {
+      "listen_port": 8706,
+      "upstream": "http://127.0.0.1:18706",
+      "aud": "TODO: the n.<domain> Access app's aud tag",
+      "allowed_emails": [
+        "you@example.com",
+        "you@work.example.com",
+        "your-chatgpt-login@example.com"
+      ],
+      "calls_log": "C:\\mcp\\dashboards\\calls.log"
     }
   }
 }
