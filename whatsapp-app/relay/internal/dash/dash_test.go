@@ -438,3 +438,11 @@ func TestPermissions(t *testing.T) {
 		t.Fatalf("agent changed rights: %d", code)
 	}
 }
+
+func TestIconWords(t *testing.T) {
+	for in, want := range map[string]string{"package": "📦", " Briefcase ": "💼", "🎱": "🎱", "zzz": "zzz", "": ""} {
+		if got := iconFor(in); got != want {
+			t.Errorf("iconFor(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

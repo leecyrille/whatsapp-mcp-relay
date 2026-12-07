@@ -34,6 +34,9 @@ venv/
 whatsapp-app/dist/
 whatsapp-app/relay/bin/*.exe
 node_modules/
+node_modules
+dist-dash/
+whatsapp-app/app/src-tauri/gen/
 target/
 dist/
 __pycache__/

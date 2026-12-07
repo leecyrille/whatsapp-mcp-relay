@@ -699,6 +699,36 @@ pub async fn claude_api(app: AppHandle, st: St<'_, >, method: String, path: Stri
     st.relay.json(req).await.map_err(|e| net_err(&app, &st, e))
 }
 
+/// Calls for the Dashboards tab, limited to the relay's dashboard routes.
+#[tauri::command]
+pub async fn dash_api(app: AppHandle, st: St<'_, >, method: String, path: String, body: Option<Value>) -> Result<Value, String> {
+    let st = st.inner().clone();
+    let (route, query) = path.split_once('?').unwrap_or((path.as_str(), ""));
+    if !(route.is_empty() || route.starts_with('/')) || route.contains("..") || path.contains('#') {
+        return Err("Bad path.".into());
+    }
+    let method = match method.as_str() {
+        "GET" => reqwest::Method::GET,
+        "POST" => reqwest::Method::POST,
+        "PATCH" => reqwest::Method::PATCH,
+        "PUT" => reqwest::Method::PUT,
+        "DELETE" => reqwest::Method::DELETE,
+        _ => return Err("Bad method.".into()),
+    };
+    let mut full = format!("/api/dash{route}");
+    if !query.is_empty() {
+        let pairs: String = url::form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(url::form_urlencoded::parse(query.as_bytes()))
+            .finish();
+        full = format!("{full}?{pairs}");
+    }
+    let mut req = st.relay.request(method, &full).map_err(|e| net_err(&app, &st, e))?;
+    if let Some(body) = body {
+        req = req.json(&body);
+    }
+    st.relay.json(req).await.map_err(|e| net_err(&app, &st, e))
+}
+
 /// Starts Claude sorting chats into groups. Only suggestions come back: nothing changes until the user
 /// accepts them. Message text goes only if the user chose that, and it's limited to a few recent lines.
 #[tauri::command]
@@ -1039,7 +1069,7 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
         auth_state, conn_state, open_login, sign_out, chat_list, messages_page, messages_after, messages_around,
         photo_spot, search, set_active_chat, mark_read, send_text, react, load_older, pick_files, save_pasted, forget_token,
         send_file, media_fetch, media_save, media_open, open_link, contacts, groups_get, group_create, group_update,
-        relay_get, relay_set, group_delete, assign, claude_api, sort_start, settings_get, settings_set, cache_stats, update_state,
+        relay_get, relay_set, group_delete, assign, claude_api, dash_api, sort_start, settings_get, settings_set, cache_stats, update_state,
         update_check, update_install, update_set_busy, take_open_target, silence_state, silence_set, silence_clear, blink_set, attention_test, pictures_get, pick_picture, picture_set, picture_remove, picture_group_access, picture_group_set, whatsapp_group_create,
         group_members, group_members_refresh, chat_senders, contact_name_set, contact_name_remove,
         whatsapp_group_rename, whatsapp_group_leave, edit_message, revoke_message, hide_message, forward_message,

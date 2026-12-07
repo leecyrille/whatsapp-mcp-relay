@@ -1,13 +1,14 @@
 {
   "name": "wa-relay-app",
   "private": true,
-  "version": "1.2.24",
+  "version": "1.2.25",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5183 --strictPort",
     "build": "vite build",
     "tauri": "tauri",
-    "emoji-data": "node scripts/make-emoji-data.mjs"
+    "emoji-data": "node scripts/make-emoji-data.mjs",
+    "build:dash": "vite build -c vite.dash.config.js"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.4",

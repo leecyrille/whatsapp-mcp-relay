@@ -265,7 +265,7 @@ func (s *Store) applyBoardLocked(d *Dashboard, spec BoardSpec) error {
 		if err := checkIcon(*spec.Icon); err != nil {
 			return err
 		}
-		d.Icon = oneLine(*spec.Icon)
+		d.Icon = iconFor(oneLine(*spec.Icon))
 	}
 	if spec.Sound != nil {
 		if !s.knownSoundLocked(*spec.Sound) {
@@ -488,10 +488,14 @@ func (s *Store) Notify(c Caller, board string, n Notification, realert bool) (No
 }
 
 func (s *Store) alertLocked(n Notification, d Dashboard) {
-	if n.Silent || d.Muted || s.hooks.Alert == nil {
+	if n.Silent || d.Muted {
 		return
 	}
-	go s.hooks.Alert(n, d)
+	// Open apps show a notification and play the card's sound; the hook reaches phones.
+	s.emit(map[string]any{"type": "dash", "op": "alert", "card": n.Card(), "board": d})
+	if s.hooks.Alert != nil {
+		go s.hooks.Alert(n, d)
+	}
 }
 
 // Update replaces the parts of a card present in patch, a JSON object with the same names as Notification.
@@ -1024,6 +1028,7 @@ func (s *Store) SaveStyle(c Caller, st Style) (Style, error) {
 	if err := checkIcon(st.Icon); err != nil {
 		return Style{}, err
 	}
+	st.Icon = iconFor(st.Icon)
 	if !oneOf(st.Effect, Effects) {
 		return Style{}, errors.New("effect must be none, pulse, glow or shake")
 	}

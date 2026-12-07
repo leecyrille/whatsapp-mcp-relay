@@ -12,6 +12,9 @@
   import ClaudePanel from "./views/ClaudePanel.svelte";
   import Settings from "./views/Settings.svelte";
   import ContactCard from "./views/ContactCard.svelte";
+  import Dashboards from "./views/dash/Dashboards.svelte";
+  import { startDash, unseenCount } from "./lib/dash.svelte";
+  import { desktopTransport } from "./lib/dash-desktop";
 
   // The first run of a copy with no relay built in asks where its relay is, before anything else.
   let relay = $state<{ address: string; configured: boolean } | null>(null);
@@ -33,6 +36,7 @@
   onMount(() => {
     api.relayGet().then((r) => (relay = r), () => (relay = { address: "", configured: true }));
     void init();
+    startDash(desktopTransport);
     return on("claude-event", (ev) => {
       if (ev.type === "claude" && ev.kind === "item" && ev.item.kind === "approval") {
         void refreshApprovals();
@@ -83,6 +87,7 @@
 
   const firstRun = $derived(ui.loaded && ui.conn.need_login && ui.chats.length === 0);
   const unread = $derived(ui.chats.reduce((sum, c) => sum + c.unread, 0));
+  const dashUnseen = $derived(unseenCount());
   const syncPct = $derived(ui.syncHead ? Math.min(100, Math.round((ui.syncDone / ui.syncHead) * 100)) : 0);
 
   function onKey(e: KeyboardEvent) {
@@ -95,6 +100,7 @@
 
   const tabs = [
     { id: "chats", label: "Chats", icon: "chats" },
+    { id: "dashboards", label: "Dashboards", icon: "board" },
     { id: "contacts", label: "Contacts", icon: "contacts" },
     { id: "claude", label: "Claude", icon: "claude" },
   ] as const;
@@ -141,6 +147,9 @@
           {#if tab.id === "chats" && unread > 0}
             <span class="badge">{unread > 99 ? "99+" : unread}</span>
           {/if}
+          {#if tab.id === "dashboards" && dashUnseen > 0}
+            <span class="badge dash">{dashUnseen > 99 ? "99+" : dashUnseen}</span>
+          {/if}
           {#if tab.id === "claude" && ui.approvalsWaiting > 0}
             <span class="badge warn">{ui.approvalsWaiting}</span>
           {/if}
@@ -181,6 +190,8 @@
         {#if ui.view === "chats"}
           <Sidebar />
           <Conversation />
+        {:else if ui.view === "dashboards"}
+          <Dashboards />
         {:else if ui.view === "contacts"}
           <Contacts />
         {:else if ui.view === "claude"}
@@ -260,6 +271,10 @@
     height: 8px;
     border-radius: 50%;
     background: var(--accent);
+  }
+  .badge.dash {
+    background: #f76b15;
+    color: #fff;
   }
   .badge.warn {
     background: #d97706;

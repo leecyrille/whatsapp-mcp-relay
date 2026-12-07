@@ -51,6 +51,7 @@
     "allow-group-delete",
     "allow-assign",
     "allow-claude-api",
+    "allow-dash-api",
     "allow-sort-start",
     "allow-settings-get",
     "allow-settings-set",
