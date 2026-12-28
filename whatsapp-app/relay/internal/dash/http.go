@@ -360,7 +360,55 @@ func Mount(mux *http.ServeMux, prefix string, s *Store, who CallerFunc, agent bo
 		writeJSON(w, 200, map[string]any{"ok": true})
 	})
 
+	route("GET /shipments", func(w http.ResponseWriter, r *http.Request, c Caller, p Perm) {
+		sh := s.shipments()
+		if sh == nil {
+			writeJSON(w, 200, ShipmentsDoc{Limits: DefaultShipLimits, Shipments: []ShipmentView{}})
+			return
+		}
+		// The list holds every customer's name, so an agent needs the same rights as for all cards.
+		if !p.SeesAll() || !p.CanUseBoard(sh.board) {
+			fail(w, 403, errNoBoard)
+			return
+		}
+		writeJSON(w, 200, sh.Doc())
+	})
+
 	if !agent {
+		ships := func(h func(w http.ResponseWriter, r *http.Request, sh *Shipments) error) handler {
+			return func(w http.ResponseWriter, r *http.Request, c Caller, p Perm) {
+				sh := s.shipments()
+				if sh == nil {
+					fail(w, 404, errors.New("shipment tracking isn't set up on the home PC"))
+					return
+				}
+				if err := h(w, r, sh); err != nil {
+					fail(w, 400, err)
+					return
+				}
+				writeJSON(w, 200, sh.Doc())
+			}
+		}
+		route("POST /shipments/refresh", ships(func(w http.ResponseWriter, r *http.Request, sh *Shipments) error {
+			_ = sh.Sync(r.Context()) // What went wrong is in the answer, beside the last good list.
+			return nil
+		}))
+		route("POST /shipments/{id}/sorted", ships(func(w http.ResponseWriter, r *http.Request, sh *Shipments) error {
+			var req struct {
+				Sorted bool `json:"sorted"`
+			}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
+				return errors.New("bad request")
+			}
+			return sh.SetSorted(r.PathValue("id"), req.Sorted)
+		}))
+		route("PUT /shipments/limits", ships(func(w http.ResponseWriter, r *http.Request, sh *Shipments) error {
+			var l ShipLimits
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&l); err != nil {
+				return errors.New("bad request")
+			}
+			return sh.SetLimits(l)
+		}))
 		route("POST /cards/{id}/respond", func(w http.ResponseWriter, r *http.Request, c Caller, p Perm) {
 			var req struct {
 				Button string `json:"button"`

@@ -21,7 +21,7 @@ export const ui = $state({
   conn: { need_login: false, online: false, wa_connected: false, wa_linked: false, claude_up: false, link: "connecting", last_updated_ms: 0 } as Conn,
   chats: [] as Chat[],
   groups: { groups: [], assign: {} } as GroupDoc,
-  view: "chats" as "chats" | "dashboards" | "contacts" | "claude" | "settings",
+  view: "chats" as "chats" | "dashboards" | "shipments" | "contacts" | "claude" | "settings",
   active: null as string | null,
   jumpTo: null as number | null,
   filter: "all" as string,

@@ -17,6 +17,14 @@
     "admins": ["you@example.com"],
     "connector_url": "https://n.example.com/mcp"
   },
+  "shopify": {
+    "_note": "Optional. Turns on the Shipments tab, which tracks a Shopify store's parcels and posts late ones to a dashboard. Needs an app from Shopify's Dev Dashboard with read_orders and read_all_orders; credentials_file holds its client_id and client_secret as JSON. Delete this block to turn it off.",
+    "shop": "example.myshopify.com",
+    "admin_handle": "example",
+    "credentials_file": "C:/path/to/secrets/shopify.json",
+    "board": "general",
+    "every_minutes": 30
+  },
   "name_rule": {
     "_note": "Optional. Delete this block to turn the rule off. group is a custom group's ID or name; pattern is a Go regular expression, or job-number for names like ABC-2601.",
     "group": "Jobs",
