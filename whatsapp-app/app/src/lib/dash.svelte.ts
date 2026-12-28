@@ -142,6 +142,37 @@ export interface Transport {
   onFocus?(fn: (id: string) => void): () => void;
 }
 
+/** One parcel, or a paid order that hasn't shipped, with the home PC's verdict on it today. */
+export interface Shipment {
+  id: string;
+  order: string;
+  order_link?: string;
+  name?: string;
+  place?: string;
+  service?: string;
+  carrier?: string;
+  number?: string;
+  link?: string;
+  start: string;
+  delivered?: string;
+  estimate?: string;
+  last_scan?: string;
+  last_scan_at?: string;
+  state: "look" | "unshipped" | "moving" | "delivered" | "sorted";
+  why: string;
+  day: number;
+  limit: number;
+  sorted_at?: string;
+}
+export type ShipLimits = Record<"canada" | "us" | "air" | "surface" | "courier" | "unshipped" | "no_scan" | "quiet", number>;
+export interface ShipmentsDoc {
+  enabled: boolean;
+  synced_at?: string;
+  error?: string;
+  limits: ShipLimits;
+  shipments: Shipment[];
+}
+
 export type Filter = "open" | "snoozed" | "done";
 
 export const dash = $state({
@@ -165,6 +196,8 @@ export const dash = $state({
   /** Cards that arrived while this window was open, for a brief highlight. */
   fresh: {} as Record<string, number>,
 });
+
+export const ships = $state({ doc: null as ShipmentsDoc | null, error: "" });
 
 let transport: Transport | null = null;
 let stops: (() => void)[] = [];
@@ -214,13 +247,44 @@ export async function loadDash() {
   }
 }
 
+export async function loadShips() {
+  if (!transport) return;
+  try {
+    ships.doc = await transport.call<ShipmentsDoc>("GET", "/shipments");
+    ships.error = "";
+  } catch (e) {
+    // A relay from before this tab has no such address, so the tab just stays hidden.
+    ships.error = e instanceof Error ? e.message : String(e);
+  }
+}
+
+export function shipsLooking(): number {
+  return ships.doc?.shipments.filter((s) => s.state === "look").length ?? 0;
+}
+
+export async function refreshShips() {
+  ships.doc = await t().call<ShipmentsDoc>("POST", "/shipments/refresh", {});
+}
+
+export async function sortShip(id: string, sorted: boolean) {
+  ships.doc = await t().call<ShipmentsDoc>("POST", `/shipments/${encodeURIComponent(id)}/sorted`, { sorted });
+}
+
+export async function saveShipLimits(limits: ShipLimits) {
+  ships.doc = await t().call<ShipmentsDoc>("PUT", "/shipments/limits", limits);
+}
+
 export function startDash(t: Transport) {
   if (transport === t) return;
   stopDash();
   transport = t;
-  void loadDash();
+  const load = () => {
+    void loadDash();
+    void loadShips();
+  };
+  load();
   stops.push(t.subscribe(onEvent));
-  if (t.onResume) stops.push(t.onResume(() => void loadDash()));
+  if (t.onResume) stops.push(t.onResume(load));
   if (t.onFocus) stops.push(t.onFocus((id) => (dash.focus = id)));
 }
 
@@ -233,7 +297,10 @@ export function stopDash() {
 function onEvent(ev: any) {
   if (!ev || ev.type !== "dash") {
     // A reconnect: catch up on anything missed while the stream was down.
-    if (ev?.type === "status" && ev.connected) void loadDash();
+    if (ev?.type === "status" && ev.connected) {
+      void loadDash();
+      void loadShips();
+    }
     return;
   }
   switch (ev.op) {
@@ -242,6 +309,9 @@ function onEvent(ev: any) {
       break;
     case "card":
       dash.cards[ev.card.id] = { ...dash.cards[ev.card.id], ...ev.card };
+      break;
+    case "shipments":
+      void loadShips();
       break;
     case "removed":
       delete dash.cards[ev.id];

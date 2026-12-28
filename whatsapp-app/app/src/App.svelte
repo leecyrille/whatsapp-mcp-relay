@@ -13,7 +13,8 @@
   import Settings from "./views/Settings.svelte";
   import ContactCard from "./views/ContactCard.svelte";
   import Dashboards from "./views/dash/Dashboards.svelte";
-  import { startDash, unseenCount } from "./lib/dash.svelte";
+  import Shipments from "./views/dash/Shipments.svelte";
+  import { ships, shipsLooking, startDash, unseenCount } from "./lib/dash.svelte";
   import { desktopTransport } from "./lib/dash-desktop";
 
   // The first run of a copy with no relay built in asks where its relay is, before anything else.
@@ -88,6 +89,7 @@
   const firstRun = $derived(ui.loaded && ui.conn.need_login && ui.chats.length === 0);
   const unread = $derived(ui.chats.reduce((sum, c) => sum + c.unread, 0));
   const dashUnseen = $derived(unseenCount());
+  const shipLook = $derived(shipsLooking());
   const syncPct = $derived(ui.syncHead ? Math.min(100, Math.round((ui.syncDone / ui.syncHead) * 100)) : 0);
 
   function onKey(e: KeyboardEvent) {
@@ -98,12 +100,14 @@
     }
   }
 
-  const tabs = [
+  // Shipments shows only when the home PC tracks a shop.
+  const tabs = $derived([
     { id: "chats", label: "Chats", icon: "chats" },
     { id: "dashboards", label: "Dashboards", icon: "board" },
+    ...(ships.doc?.enabled ? [{ id: "shipments", label: "Shipments", icon: "truck" } as const] : []),
     { id: "contacts", label: "Contacts", icon: "contacts" },
     { id: "claude", label: "Claude", icon: "claude" },
-  ] as const;
+  ] as const);
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -150,6 +154,9 @@
           {#if tab.id === "dashboards" && dashUnseen > 0}
             <span class="badge dash">{dashUnseen > 99 ? "99+" : dashUnseen}</span>
           {/if}
+          {#if tab.id === "shipments" && shipLook > 0}
+            <span class="badge dash" title="Need a look">{shipLook > 99 ? "99+" : shipLook}</span>
+          {/if}
           {#if tab.id === "claude" && ui.approvalsWaiting > 0}
             <span class="badge warn">{ui.approvalsWaiting}</span>
           {/if}
@@ -192,6 +199,8 @@
           <Conversation />
         {:else if ui.view === "dashboards"}
           <Dashboards />
+        {:else if ui.view === "shipments"}
+          <Shipments />
         {:else if ui.view === "contacts"}
           <Contacts />
         {:else if ui.view === "claude"}

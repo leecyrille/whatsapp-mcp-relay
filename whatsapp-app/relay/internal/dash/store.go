@@ -46,6 +46,7 @@ type Store struct {
 	waiters map[string][]chan struct{}
 
 	connectorURL string
+	ships        *Shipments // Set when the relay is told which shop to read.
 }
 
 // SetConnectorURL records the MCP connector's public address, for the app's connect-an-agent prompt.

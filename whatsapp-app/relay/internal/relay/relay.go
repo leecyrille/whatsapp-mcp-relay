@@ -24,6 +24,7 @@ import (
 
 	"wa-relay/internal/access"
 	"wa-relay/internal/dash"
+	"wa-relay/internal/shopify"
 )
 
 const (
@@ -57,6 +58,8 @@ type Config struct {
 	NameRule *NameRuleConfig `json:"name_rule,omitempty"`
 	// Dash turns on the agent side of the AI dashboards (dashboards.go). The app's side is always on.
 	Dash *DashConfig `json:"dashboards,omitempty"`
+	// Shopify turns on the Shipments tab. Left out, there is none.
+	Shopify *shopify.Config `json:"shopify,omitempty"`
 }
 
 // Validate refuses config that could leave anything unprotected.
@@ -77,6 +80,9 @@ func (c *Config) Validate() error {
 			return err
 		}
 	}
+	if err := c.Shopify.Validate(); err != nil {
+		return err
+	}
 	return c.Dash.validate()
 }
 
@@ -87,6 +93,7 @@ type Server struct {
 	hub     *Hub
 	groups  *Groups
 	dash    *dash.Store
+	ships   *dash.Shipments
 	bridge  *httputil.ReverseProxy
 	runner  *httputil.ReverseProxy
 	token   string
@@ -136,6 +143,12 @@ func New(cfg Config, keys access.KeyFunc) (*Server, error) {
 			return nil, fmt.Errorf("dashboards: %w", err)
 		}
 		s.dash.SetConnectorURL(cfg.Dash.ConnectorURL)
+	}
+	if cfg.Shopify != nil {
+		s.ships, err = s.dash.EnableShipments(cfg.Shopify.Board, shopify.New(*cfg.Shopify).Fetch)
+		if err != nil {
+			return nil, fmt.Errorf("shipments: %w", err)
+		}
 	}
 	s.bridge, err = s.proxy(cfg.BridgeURL, "")
 	if err != nil {
@@ -631,6 +644,9 @@ func (s *Server) Run(ctx context.Context) error {
 	go s.pump(ctx, s.cfg.RunnerURL+"/events", s.token, s.onRunnerEvent, func() { s.setRunner(false) })
 	if rule, _ := s.cfg.NameRule.compile(); rule != nil {
 		go s.ruleLoop(ctx, rule)
+	}
+	if s.ships != nil {
+		go s.ships.Run(ctx, s.cfg.Shopify.Every())
 	}
 	go func() {
 		if err := s.runAgentAPI(ctx); err != nil && ctx.Err() == nil {
