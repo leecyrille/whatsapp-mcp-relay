@@ -92,7 +92,7 @@
       <input placeholder="Order, name or tracking number" aria-label="Find a shipment" bind:value={query} spellcheck="false" />
     </label>
     <div class="grow"></div>
-    <span class="muted" class:warn={old}>{doc?.synced_at ? `Shopify read ${ago(doc.synced_at)}` : ""}</span>
+    <span class="muted read" class:warn={old}>{doc?.synced_at ? `Shopify read ${ago(doc.synced_at)}` : ""}</span>
     <button class="btn" disabled={!!busy} onclick={() => run("refresh", refreshShips)}>{busy === "refresh" ? "Checking…" : "Refresh"}</button>
     <button class="icon-btn" title="When a parcel counts as late" aria-label="When a parcel counts as late" onclick={() => (limits = doc ? { ...doc.limits } : null)}><Icon name="settings" size={19} /></button>
   </div>
@@ -283,6 +283,14 @@
     .search {
       order: 9;
       width: 100%;
+    }
+    .grow {
+      display: none;
+    }
+    .read {
+      flex: 1;
+      min-width: 0;
+      text-align: right;
     }
   }
 </style>
