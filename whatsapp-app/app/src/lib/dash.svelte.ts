@@ -313,9 +313,14 @@ export function cardsFor(boardId: string | null, filter: Filter = dash.filter, q
   return list;
 }
 
-export function unseenCount(): number {
+/** Open cards the user hasn't opened yet, leaving out hidden boards. */
+export function unseenCards(): DashCard[] {
   const now = Date.now();
-  return Object.values(dash.cards).filter((c) => isOpen(c, now) && !c.seen_at && !dash.hidden.includes(c.dashboard)).length;
+  return Object.values(dash.cards).filter((c) => isOpen(c, now) && !c.seen_at && !dash.hidden.includes(c.dashboard));
+}
+
+export function unseenCount(): number {
+  return unseenCards().length;
 }
 
 export function openCount(boardId: string): number {

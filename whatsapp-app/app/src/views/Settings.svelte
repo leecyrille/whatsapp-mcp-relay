@@ -196,7 +196,7 @@
     <p class="note muted">Messages and unread counts carry on. Notifications held back aren't shown afterward, and that includes Claude asking for approval.</p>
     <label class="row">
       <input type="checkbox" checked={ui.blink} onchange={(e) => setBlink(e.currentTarget.checked)} />
-      <span>Make unread chats blink <small class="muted">Also the tray icon and taskbar button. Off, chats stay a steady amber, the tray icon stays on its unread picture and the button stays lit. The same happens if Windows is set to show fewer animations.</small></span>
+      <span>Make unread chats blink <small class="muted">Also the Dashboards icon when a new card arrives, the tray icon and the taskbar button. Off, chats and the Dashboards icon stay a steady amber, the tray icon stays on its unread picture and the button stays lit. The same happens if Windows is set to show fewer animations.</small></span>
     </label>
     <label class="row">
       <input type="checkbox" checked={ui.twoColumns} onchange={(e) => setTwoColumns(e.currentTarget.checked)} />

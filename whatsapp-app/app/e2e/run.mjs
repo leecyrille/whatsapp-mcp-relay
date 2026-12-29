@@ -3244,6 +3244,91 @@ try {
     check("photos: nothing was sent", !(await relayLog()).sent.some((s) => [CLUB, PAL].includes(s.chat)));
   }
 
+  // The Dashboards icon blinks from a new card until that screen is opened.
+  {
+    const rail = (name) => page.locator(".rail").getByRole("button", { name, exact: true });
+    const icon = rail("Dashboards");
+    const look = () =>
+      icon.evaluate((el) => {
+        const amber = getComputedStyle(el, "::before");
+        const pulses = el.getAnimations({ subtree: true }).filter((a) => a.animationName === "unread-pulse" && a.playState === "running");
+        return { marked: el.classList.contains("fresh"), pulses: pulses.length, opacity: Number(amber.opacity), colour: amber.backgroundColor, badge: el.querySelector(".badge")?.textContent ?? "" };
+      });
+    const is = (state) =>
+      until(async () => {
+        const s = await look();
+        return (state === "blinking" ? s.marked && s.pulses === 1 : state === "steady" ? s.marked && s.pulses === 0 && s.opacity === 1 : !s.marked && s.pulses === 0) ? s : null;
+      }, 4000);
+    const post = (id, more = {}) => control("dash-card", { id, title: `Made-up card ${id}`, ...more });
+    const said = async () => JSON.stringify(await look());
+
+    await rail("Chats").click();
+    check("dashboards: the icon is plain with nothing new", !!(await is("plain")), await said());
+    await post("one");
+    const arrived = await is("blinking");
+    check("dashboards: a new card makes the icon blink while another screen is open", arrived?.badge === "1", await said());
+    const range = [];
+    for (let i = 0; i < 24; i++) {
+      range.push((await look()).opacity);
+      await sleep(75);
+    }
+    check("dashboards: the blink is easy to see", Math.max(...range) > 0.9 && Math.min(...range) < 0.35, JSON.stringify(range));
+    for (const scheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await icon.evaluate((el) => el.getAnimations({ subtree: true }).forEach((a) => (a.pause(), (a.currentTime = 0))));
+      await page.screenshot({ path: path.join(shotDir, `50-dashboards-blink-${scheme}.png`) });
+      await icon.evaluate((el) => el.getAnimations({ subtree: true }).forEach((a) => a.play()));
+    }
+    await page.emulateMedia({ colorScheme: null });
+
+    await icon.click();
+    check("dashboards: opening the screen stops it", !!(await is("plain")), await said());
+    await rail("Contacts").click();
+    await sleep(300);
+    const after = await look();
+    check("dashboards: it stays stopped on leaving, and the number stays until the card is opened", !after.marked && after.badge === "1", JSON.stringify(after));
+
+    await icon.click();
+    await page.locator(".dash .card").first().waitFor();
+    await post("two");
+    await until(async () => (await look()).badge === "2");
+    check("dashboards: a card arriving on the open screen doesn't blink", !(await look()).marked, await said());
+    await rail("Chats").click();
+    await sleep(300);
+    check("dashboards: or start to on leaving it", !(await look()).marked, await said());
+
+    await post("two", { alert: false });
+    await sleep(300);
+    check("dashboards: a quiet update to a card already looked at doesn't blink", !(await look()).marked, await said());
+    await post("two");
+    check("dashboards: an agent alerting about it again does", !!(await is("blinking")), await said());
+    await control("dash-remove", { id: "two" });
+    check("dashboards: a card that's removed stops it", !!(await is("plain")), await said());
+    await post("three", { alert: false });
+    check("dashboards: a new card posted silently still blinks", !!(await is("blinking")), await said());
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    check("dashboards: steady if Windows asks for less motion", !!(await is("steady")), await said());
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await rail("Settings").click();
+    await page.getByLabel(/Make unread chats blink/).uncheck();
+    check("dashboards: steady with the blink setting off", !!(await is("steady")), await said());
+    await page.getByLabel(/Make unread chats blink/).check();
+    check("dashboards: and blinking again with it on", !!(await is("blinking")), await said());
+
+    // A reload stands in for closing and opening the app.
+    await icon.click();
+    await is("plain");
+    await page.reload();
+    await until(async () => (await look()).badge === "2");
+    check("dashboards: restarting doesn't start it again", !!(await is("plain")), await said());
+    await post("four", { offline: true });
+    await page.reload();
+    check("dashboards: a card that came while the app was closed blinks", !!(await is("blinking")), await said());
+    await icon.click();
+    await is("plain");
+  }
+
   check("no script errors during the run", pageErrors.length === 0, pageErrors.join(" | "));
 } catch (e) {
   check("run completed", false, e.stack ?? String(e));
