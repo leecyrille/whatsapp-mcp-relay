@@ -98,6 +98,8 @@ export function makeRelay({ showcase = false } = {}) {
   const JPEG_64 = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCABAAEADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCjRRRXvHiBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAH/9k=", "base64");
   const docBytes = new Map();
   const cardLog = [];
+  const dashCards = new Map(); // the AI dashboards' cards, one made-up board
+  const dashBoard = { id: "made-up", name: "Made-up board", color: "#2563eb", order: 0 };
   const mediaPolls = new Map();
 
   const now = Date.now();
@@ -729,6 +731,35 @@ export function makeRelay({ showcase = false } = {}) {
       return;
     }
     if (path.startsWith("/api/claude")) return claudeRoute(req, res, path.slice("/api/claude".length), method);
+
+    if (path === "/api/dash" && method === "GET") {
+      return json(res, 200, { boards: { dashboards: [dashBoard], sounds: [], styles: [], inboxes: [] }, cards: [...dashCards.values()] });
+    }
+    if (path === "/api/dash/seen" && method === "POST") {
+      for (const id of JSON.parse(await readBody(req)).ids) if (dashCards.has(id)) dashCards.get(id).seen_at = new Date().toISOString();
+      return json(res, 200, { ok: true });
+    }
+    if (path.startsWith("/api/dash/cards/") && method === "GET") {
+      const card = dashCards.get(decodeURIComponent(path.slice("/api/dash/cards/".length)));
+      return card ? json(res, 200, card) : json(res, 404, { error: "no such card" });
+    }
+    // An agent posts or updates a card. alert: false is a silent one, offline: true is one the app isn't told about.
+    if (path === "/control/dash-card") {
+      const { id, title, alert = true, offline = false } = JSON.parse(await readBody(req));
+      const at = new Date().toISOString();
+      const old = dashCards.get(id);
+      const card = { dashboard: dashBoard.id, allow_custom: true, priority: "normal", status: "open", agent: "made-up", created_at: at, ...old, id, title, updated_at: at };
+      if (alert) delete card.seen_at;
+      dashCards.set(id, card);
+      if (!offline) publish({ type: "dash", op: alert ? "alert" : "card", card, board: dashBoard });
+      return json(res, 200, card);
+    }
+    if (path === "/control/dash-remove") {
+      const { id } = JSON.parse(await readBody(req));
+      dashCards.delete(id);
+      publish({ type: "dash", op: "removed", id });
+      return json(res, 200, {});
+    }
 
     if (path === "/control/incoming") {
       const body = JSON.parse(await readBody(req));

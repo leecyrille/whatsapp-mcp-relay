@@ -15,6 +15,7 @@
   import Dashboards from "./views/dash/Dashboards.svelte";
   import { startDash, unseenCount } from "./lib/dash.svelte";
   import { desktopTransport } from "./lib/dash-desktop";
+  import { dashNew, noteLooking, watchAlerts } from "./lib/dash-blink.svelte";
 
   // The first run of a copy with no relay built in asks where its relay is, before anything else.
   let relay = $state<{ address: string; configured: boolean } | null>(null);
@@ -37,11 +38,15 @@
     api.relayGet().then((r) => (relay = r), () => (relay = { address: "", configured: true }));
     void init();
     startDash(desktopTransport);
-    return on("claude-event", (ev) => {
-      if (ev.type === "claude" && ev.kind === "item" && ev.item.kind === "approval") {
-        void refreshApprovals();
-      }
-    });
+    const stops = [
+      watchAlerts(desktopTransport),
+      on("claude-event", (ev) => {
+        if (ev.type === "claude" && ev.kind === "item" && ev.item.kind === "approval") {
+          void refreshApprovals();
+        }
+      }),
+    ];
+    return () => stops.forEach((stop) => stop());
   });
 
   async function refreshApprovals() {
@@ -88,6 +93,22 @@
   const firstRun = $derived(ui.loaded && ui.conn.need_login && ui.chats.length === 0);
   const unread = $derived(ui.chats.reduce((sum, c) => sum + c.unread, 0));
   const dashUnseen = $derived(unseenCount());
+
+  // The Dashboards icon blinks from a new card until that screen is open in the window the user is in. An email
+  // shown in a card takes the focus into its own frame, which still counts as this window.
+  let inFront = $state(document.hasFocus());
+  const checkFront = () => setTimeout(() => (inFront = document.hasFocus()));
+  const dashBlink = $derived(dashNew());
+  $effect(() => noteLooking(ui.view === "dashboards" && inFront));
+
+  // On the same beat as the unread chats beside it.
+  let railEl = $state<HTMLElement>();
+  $effect(() => {
+    if (!dashBlink || !ui.blink) return;
+    for (const pulse of railEl?.getAnimations({ subtree: true }) ?? []) {
+      if ((pulse as CSSAnimation).animationName === "unread-pulse") pulse.startTime = 0;
+    }
+  });
   const syncPct = $derived(ui.syncHead ? Math.min(100, Math.round((ui.syncDone / ui.syncHead) * 100)) : 0);
 
   function onKey(e: KeyboardEvent) {
@@ -106,7 +127,7 @@
   ] as const;
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onfocus={checkFront} onblur={checkFront} />
 
 {#if relay && !relay.configured}
   <main class="gate">
@@ -133,11 +154,12 @@
   </main>
 {:else}
   <div class="shell" class:in-chat={!!ui.active && ui.view === "chats"}>
-    <nav class="rail" aria-label="Sections">
+    <nav class="rail" class:steady={!ui.blink} aria-label="Sections" bind:this={railEl}>
       {#each tabs as tab}
         <button
           class="rail-btn"
           class:on={ui.view === tab.id}
+          class:fresh={tab.id === "dashboards" && dashBlink}
           onclick={() => (ui.view = tab.id)}
           aria-label={tab.label}
           aria-current={ui.view === tab.id ? "page" : undefined}
@@ -247,6 +269,28 @@
   .rail-btn.on {
     background: var(--active);
     color: var(--accent);
+  }
+  /* A new dashboard card: the unread chats' amber pulse, as its own layer behind the icon. */
+  .rail-btn.fresh {
+    isolation: isolate;
+    color: var(--text);
+  }
+  .rail-btn.fresh::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--unread);
+    animation: unread-pulse 1.6s ease-in-out infinite;
+  }
+  .rail.steady .rail-btn.fresh::before {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rail-btn.fresh::before {
+      animation: none;
+    }
   }
   .badge {
     position: absolute;
