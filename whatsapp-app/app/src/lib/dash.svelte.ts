@@ -136,6 +136,10 @@ export interface Transport {
   open(url: string): void;
   /** Called after the window comes back, to catch anything missed. Optional. */
   onResume?(fn: () => void): () => void;
+  /** The phone app sounds its own notifications, so the page stays quiet. */
+  nativeAlerts?: boolean;
+  /** The phone app opens a card from a notification through this. Optional. */
+  onFocus?(fn: (id: string) => void): () => void;
 }
 
 export type Filter = "open" | "snoozed" | "done";
@@ -217,6 +221,7 @@ export function startDash(t: Transport) {
   void loadDash();
   stops.push(t.subscribe(onEvent));
   if (t.onResume) stops.push(t.onResume(() => void loadDash()));
+  if (t.onFocus) stops.push(t.onFocus((id) => (dash.focus = id)));
 }
 
 export function stopDash() {
@@ -246,7 +251,7 @@ function onEvent(ev: any) {
       dash.cards[card.id] = { ...dash.cards[card.id], ...card };
       dash.fresh[card.id] = Date.now();
       setTimeout(() => delete dash.fresh[card.id], 12000);
-      if (!dash.muteSounds) void playSound(soundFor(card, ev.board), mediaUrl);
+      if (!dash.muteSounds && !transport?.nativeAlerts) void playSound(soundFor(card, ev.board), mediaUrl);
       break;
     }
   }

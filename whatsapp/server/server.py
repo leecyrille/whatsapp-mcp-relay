@@ -65,7 +65,18 @@ SAFETY = (
     "retry: if a result is unclear, check list_chats before anyone tries again, because a second try could make a "
     "duplicate group and notify everyone twice. Group photos are only changed in the WA Relay app."
 )
+import dash_mount  # noqa: E402
+
 mcp = FastMCP("whatsapp", instructions=app_info.build_instructions(SAFETY))
+DASH_INSTRUCTIONS = dash_mount.attach(mcp)
+
+
+def _instructions() -> str:
+    base = app_info.build_instructions(SAFETY)
+    return base + "\n\n" + DASH_INSTRUCTIONS if DASH_INSTRUCTIONS else base
+
+
+mcp.instructions = _instructions()
 
 # The HTTP transport asks for these options once per new session, so refreshing here gives every
 # new connection the current instructions with no restart. test_live_instructions covers this,
@@ -75,7 +86,7 @@ _build_options = _low_level.create_initialization_options
 
 
 def _fresh_options(*args, **kwargs):
-    _low_level.instructions = app_info.build_instructions(SAFETY)
+    _low_level.instructions = _instructions()
     return _build_options(*args, **kwargs)
 
 

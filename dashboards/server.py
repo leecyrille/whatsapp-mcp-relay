@@ -715,7 +715,7 @@ def _bullets(items: Optional[list[str]], numbered: bool = False) -> str:
 
 
 def resume_prompt(handoff_id: str, inbox: str) -> str:
-    return (f"Pick up handoff {handoff_id} from my '{inbox}' inbox: use the Dashboards connector to call "
+    return (f"Pick up handoff {handoff_id} from my '{inbox}' inbox: use the WhatsApp connector's dashboard tools to call "
             f"read_inbox(inbox=\"{inbox}\") and get_notification(\"{handoff_id}\"), call update_handoff with "
             f"status accepted, then continue the work from its next steps. Ask me before anything you can't undo.")
 
@@ -840,7 +840,7 @@ def update_handoff(
 @mcp.prompt(name="hand_off_work", description="Package the current work and hand it to another inbox, project or Claude account.")
 def hand_off_work(to_inbox: str) -> str:
     return (f"Package everything about the work we're doing so another Claude with none of this conversation can "
-            f"resume it cold, and send it with the Dashboards connector's send_handoff to the inbox \"{to_inbox}\". "
+            f"resume it cold, and send it with the WhatsApp connector's send_handoff to the inbox \"{to_inbox}\". "
             "Include the goal in my words, where things stand, what's done, numbered next steps, open decisions with "
             "your recommendation, every file, repo, branch and PR with where it lives, links, and my standing rules "
             "for this work. Then tell me the handoff id and the resume prompt.")
@@ -848,7 +848,7 @@ def hand_off_work(to_inbox: str) -> str:
 
 @mcp.prompt(name="pick_up_handoffs", description="Check an inbox and continue the work handed to it.")
 def pick_up_handoffs(inbox: str) -> str:
-    return (f"Use the Dashboards connector to read_inbox(\"{inbox}\"). For each open handoff, tell me in one line "
+    return (f"Use the WhatsApp connector's dashboard tools to read_inbox(\"{inbox}\"). For each open handoff, tell me in one line "
             "what it is, then accept the one I pick (or the only one) with update_handoff and carry on from its next steps.")
 
 

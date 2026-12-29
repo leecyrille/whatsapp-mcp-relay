@@ -275,6 +275,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/assign", s.handleAssign)
 	dash.Mount(api, "/api/dash", s.dash, userCaller, false)
 	api.HandleFunc("GET /api/update/latest", s.handleUpdateLatest)
+	api.HandleFunc("GET /api/update/android", s.handleUpdateAndroid)
 	api.HandleFunc("GET /api/update/installer/{name}", s.handleUpdateInstaller)
 	for route, to := range bridgeRoutes {
 		to := to
@@ -462,11 +463,26 @@ func (s *Server) installers() []os.DirEntry {
 	return out
 }
 
-// handleDownloads lists installers, so another PC can install the app after signing in once.
+// handleDownloads lists installers, so another PC can install the app after signing in once, and the phone
+// app, newest first.
 func (s *Server) handleDownloads(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	fmt.Fprint(w, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Install</title>
-<body style="font:16px system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1>Install</h1><ul>`)
+<body style="font:16px system-ui;max-width:32rem;margin:3rem auto;padding:0 1rem"><h1>Install</h1>`)
+	if phone := s.phoneApps(); len(phone) > 0 {
+		e := phone[len(phone)-1]
+		if info, ok := s.androidLatest(); ok {
+			for _, p := range phone {
+				if p.Name() == info.File {
+					e = p
+				}
+			}
+		}
+		fmt.Fprintf(w, `<h2>Android</h2><p><a href="/download/%s" style="display:inline-block;padding:12px 18px;background:#1f7a5c;color:#fff;border-radius:10px;text-decoration:none">Download %s</a></p>
+<p style="color:#555">Open it, allow installing from this browser if asked, then sign in once. It updates itself after that.</p>`,
+			url.PathEscape(e.Name()), html.EscapeString(e.Name()))
+	}
+	fmt.Fprint(w, `<h2>Windows</h2><ul>`)
 	for _, e := range s.installers() {
 		name := html.EscapeString(e.Name())
 		fmt.Fprintf(w, `<li><a href="/download/%s">%s</a></li>`, url.PathEscape(e.Name()), name)
@@ -476,6 +492,14 @@ func (s *Server) handleDownloads(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDownloadFile(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
+	for _, e := range s.phoneApps() {
+		if e.Name() == name {
+			w.Header().Set("Content-Type", "application/vnd.android.package-archive")
+			w.Header().Set("Content-Disposition", `attachment; filename="`+strings.ReplaceAll(name, `"`, ``)+`"`)
+			http.ServeFile(w, r, filepath.Join(s.cfg.DownloadsDir, name))
+			return
+		}
+	}
 	for _, e := range s.installers() {
 		if e.Name() == name {
 			w.Header().Set("Content-Disposition", `attachment; filename="`+strings.ReplaceAll(name, `"`, ``)+`"`)
