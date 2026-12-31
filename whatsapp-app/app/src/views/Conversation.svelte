@@ -700,6 +700,17 @@
     font-size: 13px;
     max-width: 130px;
   }
+  /* In the smallest windows the buttons give way, so the names keep their room. */
+  @media (max-width: 520px) {
+    header {
+      gap: 6px;
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+    .group-pick select {
+      max-width: 72px;
+    }
+  }
   .group-pick select option {
     background: var(--panel);
     color: var(--text);
