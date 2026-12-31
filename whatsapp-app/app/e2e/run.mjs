@@ -3244,6 +3244,132 @@ try {
     check("photos: nothing was sent", !(await relayLog()).sent.some((s) => [CLUB, PAL].includes(s.chat)));
   }
 
+  // Searching inside the open chat, beside the search on the left that covers every chat.
+  {
+    const TALK = "15550000091@s.whatsapp.net";
+    const BUSY = "120363000000000091@g.us";
+    const start = Date.now() - 30 * 86400000;
+    let at = start;
+    const next = () => (at += 60000);
+    const line = (chat, id, text, extra = {}) => ({ id, chat, text, ts: next(), ...extra });
+    const talk = [
+      line(TALK, "in-old", "The spare lantern key is under the pot"),
+      ...Array.from({ length: 160 }, (_, i) => line(TALK, `in-fill-${i}`, `Made-up filler ${i}`)),
+      line(TALK, "in-mine", "I moved the lantern to the shed", { from_me: true, sender: "15559990000", status: "read" }),
+      line(TALK, "in-gone", "lantern secret", { revoked: true, text: "" }),
+      line(TALK, "in-last", "Thanks, all sorted"),
+    ];
+    const busy = Array.from({ length: 130 }, (_, i) => line(BUSY, `busy-${i}`, `Another lantern note ${i}`, { sender: "15550000002", sender_jid: DM2, push_name: "Bob" }));
+    await control("add-chats", { chats: [{ jid: TALK, name: "Made-up Lamplighter", ts: start, read: true }, { jid: BUSY, name: "Made-up Lantern Club", ts: start, read: true }] });
+    await control("add-messages", { messages: talk });
+    await control("add-messages", { messages: busy });
+    const chats = async () => page.evaluate(() => window.__TAURI_INTERNALS__.invoke("chat_list"));
+    await until(async () => (await chats()).some((c) => c.jid === BUSY && c.preview.includes("note 129")));
+    const left = page.locator("#search");
+    const open = async (name) => {
+      await page.getByRole("button", { name: "Chats", exact: true }).click();
+      await left.fill(name);
+      await page.locator(".results .row", { hasText: name }).first().click();
+      await left.fill("");
+      await until(async () => (await page.locator(".convo .title .name").innerText()) === name);
+    };
+    const button = page.getByRole("button", { name: "Search this chat", exact: true });
+    const box = page.getByLabel("Search in this chat", { exact: true });
+    const found = page.locator(".chat-search .found");
+    const count = page.locator(".chat-search .count");
+    const focused = (l) => l.evaluate((el) => el === document.activeElement);
+    const lit = (text) =>
+      until(
+        () =>
+          page.evaluate((t) => {
+            const row = document.querySelector(".convo .row.hl");
+            const r = row?.getBoundingClientRect();
+            const s = document.querySelector(".convo .scroller").getBoundingClientRect();
+            return !!row?.textContent.includes(t) && r.top >= s.top && r.bottom <= s.bottom;
+          }, text),
+        5000,
+      );
+    const unlit = () => until(async () => (await page.locator(".convo .row.hl").count()) === 0);
+    const texts = () => found.locator(".words").allInnerTexts();
+
+    await open("Made-up Lamplighter");
+    check("in-chat search: shut until it's asked for", (await box.count()) === 0);
+    await left.fill("lantern");
+    check("in-chat search: the left search covers every chat, so a busy one can fill it", !!(await until(async () => (await page.locator(".results .hit").count()) === 100)) && (await page.locator(".results .hit", { hasText: "Lamplighter" }).count()) === 0);
+    await button.click();
+    check("in-chat search: the button opens it, ready to type in", !!(await until(() => focused(box))));
+    await box.fill("lantern");
+    await until(async () => (await found.count()) === 2);
+    const both = await texts();
+    check("in-chat search: finds this chat's messages only, newest first, old ones and yours too", both.length === 2 && both[0].includes("to the shed") && both[1].includes("under the pot"), JSON.stringify(both));
+    check("in-chat search: a deleted message isn't found", !both.some((t) => t.includes("secret")));
+    const wrote = await found.locator("b").allInnerTexts();
+    check("in-chat search: says who wrote each", wrote.join("|") === "You|Made-up Lamplighter", JSON.stringify(wrote));
+    check("in-chat search: says how many", (await count.innerText()) === "2 found", await count.innerText());
+    check("in-chat search: marks the words", (await found.first().locator("mark").innerText()) === "lantern");
+    check("in-chat search: the left search is left alone", (await left.inputValue()) === "lantern" && (await page.locator(".results .hit").count()) === 100);
+    await left.fill("");
+    for (const scheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await sleep(150);
+      await page.screenshot({ path: path.join(shotDir, `49-chat-search-${scheme}.png`) });
+    }
+    await page.emulateMedia({ colorScheme: null });
+
+    // A half-typed message and the one it replies to are still there after looking something up.
+    const writing = page.getByLabel("Message", { exact: true });
+    await writing.fill("half a thought");
+    const oldRow = page.locator(".convo .row", { hasText: "under the pot" });
+    check("in-chat search: the old message isn't loaded yet", (await oldRow.count()) === 0);
+    await found.nth(1).click();
+    check("in-chat search: a click goes to a message far back", !!(await lit("under the pot")));
+    check("in-chat search: the results stay open, on that one", (await found.count()) === 2 && (await found.nth(1).getAttribute("aria-current")) === "true" && (await count.innerText()) === "2 of 2", await count.innerText());
+    check("in-chat search: a half-typed message is kept", (await writing.inputValue()) === "half a thought");
+    await writing.fill("");
+    await unlit();
+    await page.getByRole("button", { name: "Go to newest messages" }).click();
+    await until(async () => (await oldRow.count()) === 0);
+    await found.nth(1).click();
+    check("in-chat search: the same one again works after scrolling away", !!(await lit("under the pot")));
+    await unlit();
+    await box.focus();
+    await page.keyboard.press("ArrowUp");
+    check("in-chat search: the up arrow goes to the newer one", !!(await lit("to the shed")) && (await count.innerText()) === "1 of 2", await count.innerText());
+    await unlit();
+    await page.keyboard.press("Enter");
+    check("in-chat search: Enter goes on to the older one", !!(await lit("under the pot")) && (await focused(box)));
+
+    await box.fill("lant pot");
+    check("in-chat search: the start of a word is enough, and every word has to be there", !!(await until(async () => (await found.count()) === 1)) && (await texts())[0].includes("under the pot"));
+    await box.fill("zeppelin");
+    check("in-chat search: says so when nothing matches", !!(await until(() => page.locator(".chat-search", { hasText: "Nothing saved from this chat matches." }).isVisible())));
+    await control("add-messages", { messages: [line(TALK, "in-new", "A zeppelin went over")] });
+    check("in-chat search: a new message that matches joins the results", !!(await until(async () => (await found.count()) === 1)));
+
+    await box.press("Escape");
+    check("in-chat search: Escape closes it", !!(await until(async () => (await box.count()) === 0)) && (await focused(button)));
+    await writing.focus();
+    await page.keyboard.press("Control+f");
+    check("in-chat search: Ctrl+F opens it", !!(await until(() => focused(box))) && (await box.inputValue()) === "");
+    await box.fill("lantern");
+    await until(async () => (await found.count()) === 2);
+    await writing.focus();
+    await page.keyboard.press("Control+f");
+    check("in-chat search: and goes back to it with the words selected", !!(await until(() => focused(box))) && (await box.evaluate((el) => el.selectionEnd - el.selectionStart)) === 7);
+
+    await open("Made-up Lantern Club");
+    check("in-chat search: another chat starts with it shut", (await box.count()) === 0);
+    await page.keyboard.press("Control+f");
+    await box.fill("lantern");
+    check("in-chat search: a group shows all of its own, and who wrote each", !!(await until(async () => (await found.count()) === 130)) && !!(await found.first().locator("b").innerText()), String(await found.count()));
+    const room = await page.evaluate(() => ({ list: document.querySelector(".found-list").clientHeight, chat: document.querySelector(".convo .scroller").clientHeight }));
+    check("in-chat search: a long list still leaves room for the chat", room.list <= 260 && room.chat >= 200, JSON.stringify(room));
+    await page.screenshot({ path: path.join(shotDir, "49-chat-search-long.png") });
+    await button.click();
+    check("in-chat search: the button closes it too", (await box.count()) === 0);
+    check("in-chat search: nothing was sent", !(await relayLog()).sent.some((s) => [TALK, BUSY].includes(s.chat)));
+  }
+
   // The Dashboards icon blinks from a new card until that screen is opened.
   {
     const rail = (name) => page.locator(".rail").getByRole("button", { name, exact: true });

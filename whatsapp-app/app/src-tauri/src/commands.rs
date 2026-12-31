@@ -133,8 +133,12 @@ pub fn photo_spot(st: St<'_>, chat: String, step: Option<PhotoStep>, ts: i64, ro
 }
 
 #[tauri::command(async)]
-pub fn search(st: St<'_>, query: String, limit: Option<i64>) -> Result<Vec<SearchHit>, String> {
-    st.cache.search(&query, limit.unwrap_or(100).clamp(1, 500))
+pub fn search(st: St<'_>, query: String, limit: Option<i64>, chat: Option<String>) -> Result<Vec<SearchHit>, String> {
+    let limit = limit.unwrap_or(100).clamp(1, 500);
+    match chat {
+        Some(chat) => st.cache.search_chat(&query, &chat, limit),
+        None => st.cache.search(&query, limit),
+    }
 }
 
 #[tauri::command(async)]

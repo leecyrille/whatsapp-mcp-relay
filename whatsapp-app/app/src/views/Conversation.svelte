@@ -13,6 +13,7 @@
   import Lightbox from "./Lightbox.svelte";
   import MessageDialogs from "./MessageDialogs.svelte";
   import ChatActions from "./ChatActions.svelte";
+  import ChatSearch from "./ChatSearch.svelte";
 
   const PAGE = 60;
   const MAX_REFRESH = 300;
@@ -29,6 +30,9 @@
   let askingPhone = $state(false);
   let lightbox = $state<Message | null>(null);
   let renaming = $state<{ jid: string; name: string } | null>(null);
+  let finding = $state(false); // The box that searches this chat is open.
+  let findBox = $state<ChatSearch>();
+  let findButton = $state<HTMLButtonElement>();
 
   const chat = $derived(ui.chats.find((c) => c.jid === ui.active) ?? null);
   const group = $derived(ui.active ? ui.groups.groups.find((g) => g.id === groupOf(ui.active!)) : undefined);
@@ -66,6 +70,7 @@
     const jid = ui.active;
     untrack(() => {
       lightbox = null;
+      finding = false;
       members = [];
       senders = [];
       membersStale = false;
@@ -128,10 +133,15 @@
     }
   }
 
+  let loaded: string | null = null;
   async function load(jid: string | null, jump: number | null) {
     const mine = ++loadToken;
-    replyTo = null;
-    editing = null;
+    // Going to another place in the same chat keeps a reply or an edit that's under way.
+    if (jid !== loaded) {
+      replyTo = null;
+      editing = null;
+    }
+    loaded = jid;
     showDown = false;
     atEnd = false;
     if (!jid) {
@@ -261,6 +271,37 @@
     }, 1800);
   }
 
+  /** Goes to a message found in this chat, which may be older than anything loaded so far. */
+  function jumpToFound(rowid: number) {
+    if (rows.some((m) => m.rowid === rowid)) {
+      document.getElementById(`m${rowid}`)?.scrollIntoView({ block: "center" });
+      highlight = rowid;
+      setTimeout(() => {
+        if (highlight === rowid) highlight = null;
+      }, 2500);
+    } else if (ui.jumpTo === rowid) {
+      // Been there before and scrolled away, so setting it again would do nothing.
+      void load(ui.active, rowid);
+    } else {
+      ui.jumpTo = rowid;
+    }
+  }
+
+  async function closeFind() {
+    finding = false;
+    await tick();
+    findButton?.focus();
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "f" || !ui.active) return;
+    e.preventDefault();
+    // Not behind something that's open on top of the chat.
+    if (document.querySelector("[role=dialog], [role=alertdialog]")) return;
+    if (finding) findBox?.focus();
+    else finding = true;
+  }
+
   async function assign(group: string) {
     if (!ui.active) return;
     try {
@@ -362,7 +403,7 @@
   }
 </script>
 
-<svelte:window onfocus={markReadIfSeen} />
+<svelte:window onfocus={markReadIfSeen} onkeydown={onKey} />
 
 <section class="convo" class:hidden-narrow={!ui.active}>
   {#if !ui.active}
@@ -413,8 +454,25 @@
           {/each}
         </select>
       </label>
+      <button
+        class="icon-btn"
+        class:on={finding}
+        title="Search this chat (Ctrl+F)"
+        aria-label="Search this chat"
+        aria-expanded={finding}
+        bind:this={findButton}
+        onclick={() => (finding = !finding)}
+      >
+        <Icon name="search" size={18} />
+      </button>
       <ChatActions jid={ui.active} name={chat?.name ?? ""} isGroup={groupMode} bind:person={renaming} />
     </header>
+
+    {#if finding}
+      {#key ui.active}
+        <ChatSearch bind:this={findBox} jid={ui.active} name={chat?.name ?? ""} onjump={jumpToFound} onclose={closeFind} />
+      {/key}
+    {/if}
 
     <div class="scroller selectable" bind:this={scroller} onscroll={onScroll}>
       <div class="pad"></div>
@@ -607,6 +665,10 @@
       display: inline-grid;
     }
   }
+  header .icon-btn.on {
+    background: var(--active);
+    color: var(--accent);
+  }
   .title {
     flex: 1;
     min-width: 0;
@@ -637,6 +699,17 @@
     padding: 5px 2px;
     font-size: 13px;
     max-width: 130px;
+  }
+  /* In the smallest windows the buttons give way, so the names keep their room. */
+  @media (max-width: 520px) {
+    header {
+      gap: 6px;
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+    .group-pick select {
+      max-width: 72px;
+    }
   }
   .group-pick select option {
     background: var(--panel);

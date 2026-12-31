@@ -249,7 +249,8 @@ export const api = {
   around: (rowid: number) => invoke<Message[]>("messages_around", { rowid }),
   photoSpot: (chat: string, step: PhotoStep | null, ts: number, rowid: number) =>
     invoke<PhotoSpot>("photo_spot", { chat, step, ts, rowid }),
-  search: (query: string, limit = 100) => invoke<SearchHit[]>("search", { query, limit }),
+  /** Every saved message, or only one chat's. */
+  search: (query: string, limit = 100, chat: string | null = null) => invoke<SearchHit[]>("search", { query, limit, chat }),
   markRead: (chat: string) => invoke<void>("mark_read", { chat }),
   setActive: (chat: string | null) => invoke<void>("set_active_chat", { chat }),
   sendText: (chat: string, text: string, quote: unknown, clientId: string, mentions: string[] = []) =>
