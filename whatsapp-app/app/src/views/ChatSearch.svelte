@@ -116,7 +116,7 @@
       {#each hits as hit (hit.rowid)}
         <button id="found{hit.rowid}" class="found" class:on={hit.rowid === current} aria-current={hit.rowid === current} onclick={() => go(hit)}>
           <span class="line">
-            <b>{hit.sender_name}</b>
+            <b>{hit.sender_name || name}</b>
             <span class="when">{listTime(hit.ts)}</span>
           </span>
           <span class="words">{#each snippetParts(hit.snippet) as part}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span>

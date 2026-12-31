@@ -3303,6 +3303,8 @@ try {
     const both = await texts();
     check("in-chat search: finds this chat's messages only, newest first, old ones and yours too", both.length === 2 && both[0].includes("to the shed") && both[1].includes("under the pot"), JSON.stringify(both));
     check("in-chat search: a deleted message isn't found", !both.some((t) => t.includes("secret")));
+    const wrote = await found.locator("b").allInnerTexts();
+    check("in-chat search: says who wrote each", wrote.join("|") === "You|Made-up Lamplighter", JSON.stringify(wrote));
     check("in-chat search: says how many", (await count.innerText()) === "2 found", await count.innerText());
     check("in-chat search: marks the words", (await found.first().locator("mark").innerText()) === "lantern");
     check("in-chat search: the left search is left alone", (await left.inputValue()) === "lantern" && (await page.locator(".results .hit").count()) === 100);
