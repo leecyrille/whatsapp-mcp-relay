@@ -1168,7 +1168,17 @@ impl Cache {
         }
     }
 
+    /// Searches every chat.
     pub fn search(&self, input: &str, limit: i64) -> DbResult<Vec<SearchHit>> {
+        self.find(input, None, limit)
+    }
+
+    /// Searches one chat. The limit counts that chat's messages only, so busy chats can't crowd out its old ones.
+    pub fn search_chat(&self, input: &str, chat: &str, limit: i64) -> DbResult<Vec<SearchHit>> {
+        self.find(input, Some(self.canon(chat)), limit)
+    }
+
+    fn find(&self, input: &str, chat: Option<String>, limit: i64) -> DbResult<Vec<SearchHit>> {
         let Some(query) = Self::fts_query(input) else {
             return Ok(vec![]);
         };
@@ -1181,12 +1191,12 @@ impl Cache {
                  FROM messages_fts
                  JOIN messages m ON m.rowid = messages_fts.rowid
                  LEFT JOIN chats c ON c.jid = m.chat
-                 WHERE messages_fts MATCH ?1 AND m.revoked = 0
+                 WHERE messages_fts MATCH ?1 AND m.revoked = 0 AND (?3 IS NULL OR m.chat = ?3)
                  ORDER BY m.ts DESC LIMIT ?2",
             )
             .map_err(err)?;
         let rows = stmt
-            .query_map(params![query, limit], |r| {
+            .query_map(params![query, limit, chat], |r| {
                 let from_me = r.get::<_, i64>(4)? != 0;
                 let chat: String = r.get(1)?;
                 let sender: String = r.get(5)?;
@@ -1512,6 +1522,23 @@ mod tests {
         assert_eq!(hits.len(), 2);
         assert_eq!(hits[0].chat, GROUP, "newest first");
         assert!(hits[0].snippet.contains('\u{1}') && hits[0].snippet.contains('\u{2}'));
+    }
+
+    #[test]
+    fn searching_one_chat_stays_in_it_and_reaches_its_old_messages() {
+        let (c, _d) = cache();
+        let mut msgs = vec![msg("old", PN, "substation keys", 1), msg("gone", PN, "substation secret", 2)];
+        msgs.extend((0..50).map(|i| msg(&format!("g{i}"), GROUP, "substation relay", 100 + i)));
+        c.apply_batch(&msgs, &[], None).unwrap();
+        assert!(c.search("subst", 10).unwrap().iter().all(|h| h.chat == GROUP), "the busy chat fills a search of everything");
+        let hits = c.search_chat("subst", PN, 10).unwrap();
+        assert_eq!(hits.iter().map(|h| h.ts).collect::<Vec<_>>(), [2, 1], "this chat only, newest first");
+        assert!(hits.iter().all(|h| h.chat == PN && h.snippet.contains('\u{1}')));
+        assert_eq!(c.search_chat("subst", GROUP, 10).unwrap().len(), 10, "the limit still holds");
+        assert!(c.search_chat("relay", PN, 10).unwrap().is_empty(), "words only another chat has");
+        assert!(c.search_chat("subst", "15550009999@s.whatsapp.net", 10).unwrap().is_empty(), "a chat with nothing saved");
+        assert!(c.search_chat("subst", "", 10).unwrap().is_empty(), "no chat isn't every chat");
+        assert!(c.search_chat("", PN, 10).unwrap().is_empty());
     }
 
     #[test]
@@ -2052,6 +2079,11 @@ mod tests {
         let hits = c.search("transformer relay", 50).unwrap();
         let search_ms = t.elapsed().as_millis();
         assert!(!hits.is_empty());
+        let t = Instant::now();
+        let in_chat = c.search_chat("message", &chats[7], 500).unwrap();
+        let in_chat_ms = t.elapsed().as_millis();
+        assert!(in_chat.len() > 100 && in_chat.iter().all(|h| h.chat == chats[7]));
+        assert!(in_chat_ms < 150, "a word every message has, in one chat: {in_chat_ms} ms");
         let t = Instant::now();
         let list = c.chat_list().unwrap();
         let list_ms = t.elapsed().as_millis();

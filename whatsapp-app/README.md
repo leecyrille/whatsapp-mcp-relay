@@ -28,6 +28,9 @@ None of the real config files belong in a repository: they hold your domain, log
 
 - Chats, groups, search across all saved messages, photos, video, voice notes, documents with previews, contact
   cards, mentions, replies, reactions, edits, deletes and forwarding, from any of your PCs.
+- Search inside the open chat with the magnifier at its top or Ctrl+F. It covers every message of that chat saved on this
+  PC, not only the ones on screen, and a click, Enter or the up and down arrows go to one. The search on the left still
+  covers every chat.
 - Each chat has one read marker on the home PC. Reading on the phone clears every PC, and reading on a PC clears the
   phone.
 - Your own groups (tabs) on top of People and Groups, kept on the home PC and shared by every PC. An optional rule can
